@@ -27,11 +27,15 @@ def test_openai_complete_returns_string() -> None:
 
 
 @pytest.mark.unit
-def test_openai_complete_with_schema_returns_dict() -> None:
+def test_openai_complete_with_schema_uses_tool_call() -> None:
+    # When a schema is provided, the adapter must use function/tool calling so
+    # the output is structurally guaranteed by the API, not just text-parsed.
     payload = {"brand": "Dell", "model": "XPS"}
+    tool_call = MagicMock()
+    tool_call.function.arguments = json.dumps(payload)
     mock_client = MagicMock()
     mock_client.chat.completions.create.return_value = MagicMock(
-        choices=[MagicMock(message=MagicMock(content=json.dumps(payload)))]
+        choices=[MagicMock(message=MagicMock(tool_calls=[tool_call]))]
     )
 
     with patch("clasicheck.adapters.llm.openai.OpenAI", return_value=mock_client):
@@ -40,6 +44,9 @@ def test_openai_complete_with_schema_returns_dict() -> None:
         adapter = OpenAILLMAdapter(api_key="sk-test", model="gpt-4o-mini")
         result = adapter.complete("Extract.", schema=LaptopSpec)
 
+    call_kwargs = mock_client.chat.completions.create.call_args.kwargs
+    assert "tools" in call_kwargs, "adapter must pass tools= for structured extraction"
+    assert call_kwargs["tool_choice"] == {"type": "function", "function": {"name": "extract"}}
     assert isinstance(result, dict)
     assert result["brand"] == "Dell"
 
