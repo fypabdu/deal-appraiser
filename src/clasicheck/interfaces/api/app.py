@@ -89,3 +89,6 @@ def create_app(
     app.include_router(ingest_router)
 
     return app
+
+
+app = create_app()

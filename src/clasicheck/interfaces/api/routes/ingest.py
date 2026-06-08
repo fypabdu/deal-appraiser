@@ -13,8 +13,6 @@ from clasicheck.ports.repository import ListingRepository
 
 log = structlog.get_logger(__name__)
 
-router = APIRouter()
-
 
 class IngestRequest(BaseModel):
     fixture_path: str
@@ -39,6 +37,7 @@ def make_ingest_router(
     repository: ListingRepository,
 ) -> APIRouter:
     """Return the ingest router bound to the provided service dependencies."""
+    router = APIRouter()
 
     @router.post("/ingest", response_model=IngestResponse)  # type: ignore[misc]
     async def ingest(req: IngestRequest) -> IngestResponse:

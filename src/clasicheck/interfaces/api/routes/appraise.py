@@ -17,8 +17,6 @@ from clasicheck.ports.repository import ListingRepository
 
 log = structlog.get_logger(__name__)
 
-router = APIRouter()
-
 
 def make_appraise_router(
     llm: LLMProvider,
@@ -26,6 +24,7 @@ def make_appraise_router(
     repository: ListingRepository,
 ) -> APIRouter:
     """Return the appraise router bound to the provided service dependencies."""
+    router = APIRouter()
 
     @router.post("/appraise", response_model=AppraiseResponse)  # type: ignore[misc]
     async def appraise(req: AppraiseRequest) -> AppraiseResponse:
