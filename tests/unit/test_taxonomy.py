@@ -1,0 +1,91 @@
+import pytest
+
+from clasicheck.domain.models import RawListing
+from clasicheck.domain.taxonomy import (
+    bucket_ram,
+    bucket_storage,
+    canonicalize_cpu,
+    canonicalize_gpu,
+    normalize_spec,
+)
+
+
+@pytest.mark.unit
+def test_cpu_canonicalize_known() -> None:
+    tier, rank = canonicalize_cpu("Intel Core i7-1185G7")
+    assert tier == "i7_11th"
+    assert rank > 0
+
+
+@pytest.mark.unit
+def test_cpu_canonicalize_case_insensitive() -> None:
+    tier1, rank1 = canonicalize_cpu("intel core i5-1135g7")
+    tier2, rank2 = canonicalize_cpu("INTEL CORE I5-1135G7")
+    assert tier1 == tier2
+    assert rank1 == rank2
+
+
+@pytest.mark.unit
+def test_cpu_canonicalize_unknown_fallback() -> None:
+    tier, rank = canonicalize_cpu("Some Unknown CPU XYZ")
+    assert tier == "unknown"
+    assert rank == 0
+
+
+@pytest.mark.unit
+def test_gpu_canonicalize_known() -> None:
+    tier, rank = canonicalize_gpu("NVIDIA GeForce RTX 3060")
+    assert "rtx_3060" in tier
+    assert rank > 0
+
+
+@pytest.mark.unit
+def test_gpu_canonicalize_unknown_fallback() -> None:
+    tier, rank = canonicalize_gpu("Some Random GPU")
+    assert tier == "unknown"
+    assert rank == 0
+
+
+@pytest.mark.unit
+def test_bucket_ram_values() -> None:
+    assert bucket_ram(4) == "4gb"
+    assert bucket_ram(8) == "8gb"
+    assert bucket_ram(16) == "16gb"
+    assert bucket_ram(32) == "32gb"
+    assert bucket_ram(12) == "8gb"  # rounds down to nearest bucket
+    assert bucket_ram(64) == "32gb"  # caps at highest bucket
+
+
+@pytest.mark.unit
+def test_bucket_storage_values() -> None:
+    assert bucket_storage(256) == "256gb"
+    assert bucket_storage(512) == "512gb"
+    assert bucket_storage(1000) == "1tb"
+    assert bucket_storage(128) == "256gb"  # rounds up to min bucket
+    assert bucket_storage(2000) == "1tb"  # caps at highest bucket
+
+
+@pytest.mark.unit
+def test_normalize_spec_populates_tiers() -> None:
+    raw = RawListing(
+        title="Dell XPS 15",
+        description="Intel Core i7-11800H, NVIDIA RTX 3060, 16GB RAM, 512GB SSD",
+        price_lkr=300000,
+        source_url="https://example.com/1",
+    )
+    spec = normalize_spec(
+        brand="Dell",
+        model="XPS 15",
+        cpu="Intel Core i7-11800H",
+        gpu="NVIDIA GeForce RTX 3060",
+        ram_gb=16,
+        storage_gb=512,
+        storage_type="SSD",
+        condition="used",
+        price_lkr=300000,
+        source_url=raw.source_url,
+    )
+    assert spec.cpu_tier != "unknown"
+    assert spec.gpu_tier != "unknown"
+    assert spec.cpu_rank > 0
+    assert spec.gpu_rank > 0
