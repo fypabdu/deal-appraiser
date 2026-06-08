@@ -115,14 +115,29 @@ A single FastAPI process serves both the REST API and the web dashboard (a serve
 
 The dashboard accepts an ad link or raw text, shows the textual appraisal, and renders explorable charts fed by JSON from the API: a price distribution with the target marked, a price against spec tier scatter with the target highlighted, and a box plot showing median and inter quartile range. Hover reveals the underlying ad so the market can be explored.
 
-## 9. Cross cutting concerns
+## 9. Scraping and ingestion
+
+Ingestion has two modes:
+
+- Fixture loader: reads a JSON file of pre-collected listings. Used in tests, demos, and offline development.
+- ikman.lk scraper (`adapters/scraping/ikman.py`): paginates the laptops category by fetching pages and parsing the `window.initialData` JSON embedded in each page (no separate API needed). For each listing, it fetches the detail page to retrieve the full description and exact price.
+
+Both modes feed the same ingestion pipeline: structured extraction, taxonomy normalization, embedding, and upsert.
+
+Raw data is written to a local cache (SERP pages and ad detail pages as JSON files) before any processing. This means the processing logic can be changed and re-run against the cached data without re-scraping.
+
+A cursor stored in `cursor.json` holds the MongoDB ObjectID of the newest non-featured ad seen in the last run. Subsequent runs stop as soon as they encounter that ID, so only new ads are fetched. ObjectID timestamp encoding (first four bytes are a Unix timestamp) lets the scraper filter by year without fetching detail pages for old ads. The initial scrape is capped to ads from the current year by default.
+
+Long scrape jobs run as background tasks. The API returns a job ID immediately and a status endpoint allows polling for progress.
+
+## 10. Cross cutting concerns
 
 - Configuration and secrets: pydantic-settings, environment driven, fail fast.
 - Logging: structlog, structured context, external calls timed and sized.
 - Observability (optional): tracing through Langfuse or LangSmith for graph runs.
 - Quality gates: ruff, mypy, pytest with markers, a coverage threshold, pre-commit, and GitHub Actions.
 
-## 10. Repository layout
+## 11. Repository layout
 
 ```
 .
