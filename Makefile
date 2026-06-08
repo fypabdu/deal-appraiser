@@ -1,0 +1,29 @@
+.PHONY: setup test lint format run-api run-cli help
+
+help:
+	@echo "Available targets:"
+	@echo "  setup      Create venv and install dependencies"
+	@echo "  test       Run the unit test suite"
+	@echo "  lint       Run ruff and mypy"
+	@echo "  format     Apply ruff formatting"
+	@echo "  run-api    Start the FastAPI app"
+	@echo "  run-cli    Run the CLI (pass ARGS='...')"
+
+setup:
+	uv sync --all-groups
+
+test:
+	uv run pytest -m unit --cov=clasicheck --cov-report=term-missing -q
+
+lint:
+	uv run ruff check src/ tests/
+	uv run mypy src/
+
+format:
+	uv run ruff format src/ tests/
+
+run-api:
+	uv run uvicorn clasicheck.interfaces.api.app:app --reload
+
+run-cli:
+	uv run clasicheck $(ARGS)
