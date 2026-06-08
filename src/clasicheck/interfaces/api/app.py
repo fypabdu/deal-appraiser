@@ -13,6 +13,7 @@ from clasicheck.adapters.storage.chroma import ChromaListingRepository
 from clasicheck.config import Settings
 from clasicheck.interfaces.api.routes.appraise import make_appraise_router
 from clasicheck.interfaces.api.routes.ingest import make_ingest_router
+from clasicheck.observability import configure_tracing
 from clasicheck.ports.embeddings import EmbeddingProvider
 from clasicheck.ports.llm import LLMProvider
 from clasicheck.ports.repository import ListingRepository
@@ -38,6 +39,8 @@ def create_app(
     """
     if settings is None:
         settings = Settings()
+
+    configure_tracing(provider=settings.trace_provider)
 
     if llm_override is not None and embed_override is not None:
         llm: LLMProvider = llm_override

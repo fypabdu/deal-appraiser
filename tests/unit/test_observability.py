@@ -6,6 +6,34 @@ from clasicheck.observability import TracingProvider, configure_tracing
 
 
 @pytest.mark.unit
+def test_settings_has_trace_provider_field() -> None:
+    from clasicheck.config import Settings
+
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert hasattr(s, "trace_provider")
+    assert s.trace_provider == TracingProvider.NONE
+
+
+@pytest.mark.unit
+def test_create_app_calls_configure_tracing(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[TracingProvider] = []
+
+    def fake_configure(provider: TracingProvider = TracingProvider.NONE, **_: object) -> None:
+        calls.append(provider)
+
+    monkeypatch.setattr("clasicheck.interfaces.api.app.configure_tracing", fake_configure)
+    from clasicheck.interfaces.api.app import create_app
+    from tests.fakes import FakeEmbeddingProvider, FakeListingRepository, FakeLLMProvider
+
+    create_app(
+        llm_override=FakeLLMProvider(),
+        embed_override=FakeEmbeddingProvider(),
+        repo_override=FakeListingRepository(),
+    )
+    assert len(calls) == 1
+
+
+@pytest.mark.unit
 def test_tracing_disabled_by_default() -> None:
     configure_tracing(provider=TracingProvider.NONE)
     # No exception raised; tracing is a no-op when disabled

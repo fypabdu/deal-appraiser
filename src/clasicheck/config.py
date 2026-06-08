@@ -6,6 +6,8 @@ from typing import Any
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from clasicheck.observability import TracingProvider
+
 
 class LLMProvider(StrEnum):
     OLLAMA = "ollama"
@@ -41,6 +43,13 @@ class Settings(BaseSettings):
     # Logging
     log_level: str = "INFO"
     log_json: bool = False
+
+    # Observability (optional tracing)
+    trace_provider: TracingProvider = TracingProvider.NONE
+    langchain_api_key: SecretStr | None = None
+    langchain_project: str = "clasicheck"
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
 
     @model_validator(mode="after")
     def _require_cloud_keys(self) -> "Settings":
