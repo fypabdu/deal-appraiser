@@ -1,0 +1,20 @@
+[
+  {
+    "title": "Dell XPS 15 - Intel Core i7-11800H RTX 3060",
+    "description": "Dell XPS 15 laptop for sale. Intel Core i7-11800H processor, NVIDIA GeForce RTX 3060 GPU, 16GB DDR4 RAM, 512GB NVMe SSD. Excellent condition, used for 6 months. Comes with original charger.",
+    "price_lkr": 320000,
+    "source_url": "https://ikman.lk/en/ad/dell-xps-15-colombo-1"
+  },
+  {
+    "title": "HP Envy 15 - Ryzen 7 5800H 16GB RAM",
+    "description": "HP Envy 15 with AMD Ryzen 7 5800H, Radeon RX Vega integrated graphics, 16GB RAM, 512GB SSD. Good condition. Minor scratches on lid.",
+    "price_lkr": 180000,
+    "source_url": "https://ikman.lk/en/ad/hp-envy-15-gampaha-2"
+  },
+  {
+    "title": "Lenovo ThinkPad X1 Carbon i5",
+    "description": "Lenovo ThinkPad X1 Carbon Gen 9. Intel i5-1135G7, Intel Iris Xe Graphics, 8GB LPDDR4X, 256GB SSD. Battery holds 6 hours. Price negotiable.",
+    "price_lkr": 145000,
+    "source_url": "https://ikman.lk/en/ad/lenovo-thinkpad-kandy-3"
+  }
+]
