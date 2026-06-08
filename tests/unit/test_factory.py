@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 import pytest
 
-from clasicheck.adapters.embeddings.cloud import OpenAIEmbeddingAdapter
 from clasicheck.adapters.embeddings.ollama import OllamaEmbeddingAdapter
 from clasicheck.adapters.factory import build_providers
 from clasicheck.adapters.llm.gemini import GeminiLLMAdapter
@@ -25,15 +24,17 @@ def test_factory_ollama_returns_ollama_adapters(monkeypatch: pytest.MonkeyPatch)
 
 
 @pytest.mark.unit
-def test_factory_openai_returns_openai_adapters(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_factory_openai_uses_openai_llm_and_ollama_embed(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Per the architecture: reasoning LLM is cloud, embeddings stay local so the
+    # ChromaDB collection remains valid regardless of which LLM provider is active.
     monkeypatch.setenv("LLM_PROVIDER", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     settings = Settings()
     with patch("clasicheck.adapters.llm.openai.OpenAI"):
-        with patch("clasicheck.adapters.embeddings.cloud.OpenAI"):
+        with patch("clasicheck.adapters.embeddings.ollama.ollama.Client"):
             llm, embed = build_providers(settings)
     assert isinstance(llm, OpenAILLMAdapter)
-    assert isinstance(embed, OpenAIEmbeddingAdapter)
+    assert isinstance(embed, OllamaEmbeddingAdapter)
 
 
 @pytest.mark.unit

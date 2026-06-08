@@ -1,6 +1,5 @@
 """Provider factory: constructs the configured LLM and embedding adapters from settings."""
 
-from clasicheck.adapters.embeddings.cloud import OpenAIEmbeddingAdapter
 from clasicheck.adapters.embeddings.ollama import OllamaEmbeddingAdapter
 from clasicheck.adapters.llm.gemini import GeminiLLMAdapter
 from clasicheck.adapters.llm.ollama import OllamaLLMAdapter
@@ -33,8 +32,11 @@ def build_providers(settings: Settings) -> tuple[LLMProviderPort, EmbeddingProvi
         if key is None:
             raise ValueError("OPENAI_API_KEY is required for the openai provider")
         llm = OpenAILLMAdapter(api_key=key.get_secret_value(), model=settings.openai_llm_model)
-        embed = OpenAIEmbeddingAdapter(
-            api_key=key.get_secret_value(), model="text-embedding-3-small"
+        # Embeddings stay on Ollama so the existing ChromaDB collection (built with
+        # nomic-embed-text) remains compatible without re-indexing.
+        embed = OllamaEmbeddingAdapter(
+            host=settings.ollama_host,
+            model=settings.ollama_embed_model,
         )
         return llm, embed
 

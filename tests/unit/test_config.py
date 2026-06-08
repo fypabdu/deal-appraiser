@@ -8,7 +8,8 @@ def test_defaults_load(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("LLM_PROVIDER", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    settings = Settings()
+    # Disable .env so a local file with LLM_PROVIDER=openai does not override defaults.
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
     assert settings.llm_provider == LLMProvider.OLLAMA
     assert settings.ollama_host == "http://localhost:11434"
     assert settings.chroma_path == "./chroma_data"
