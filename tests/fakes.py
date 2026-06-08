@@ -4,7 +4,7 @@ import hashlib
 import math
 from typing import Any
 
-from clasicheck.domain.models import Verdict
+from clasicheck.domain.models import Comparable, LaptopSpec, Verdict
 
 
 class FakeLLMProvider:
@@ -40,6 +40,52 @@ class FakeEmbeddingProvider:
 
     def embed_many(self, texts: list[str]) -> list[list[float]]:
         return [self.embed(t) for t in texts]
+
+
+class FakeListingRepository:
+    """In-memory listing store for unit tests."""
+
+    def __init__(self) -> None:
+        self._store: dict[str, tuple[LaptopSpec, list[float]]] = {}
+
+    def upsert(self, listing_id: str, spec: LaptopSpec, embedding: list[float]) -> None:
+        self._store[listing_id] = (spec, embedding)
+
+    def query(
+        self,
+        embedding: list[float],
+        *,
+        gpu_tier: str,
+        top_k: int,
+        ram_gb: int | None = None,
+        storage_gb: int | None = None,
+    ) -> list[Comparable]:
+        def _cosine(a: list[float], b: list[float]) -> float:
+            dot = sum(x * y for x, y in zip(a, b, strict=False))
+            na = math.sqrt(sum(x * x for x in a)) or 1.0
+            nb = math.sqrt(sum(x * x for x in b)) or 1.0
+            return dot / (na * nb)
+
+        results = []
+        for lid, (spec, emb) in self._store.items():
+            if spec.gpu_tier != gpu_tier:
+                continue
+            if ram_gb is not None and spec.ram_gb != ram_gb:
+                continue
+            if storage_gb is not None and spec.storage_gb != storage_gb:
+                continue
+            score = _cosine(embedding, emb)
+            results.append(
+                Comparable(listing_id=lid, spec=spec, similarity_score=max(0.0, min(1.0, score)))
+            )
+        results.sort(key=lambda c: c.similarity_score, reverse=True)
+        return results[:top_k]
+
+    def count(self) -> int:
+        return len(self._store)
+
+    def collection_info(self) -> dict[str, Any]:
+        return {"count": self.count(), "embed_model": "fake-embed"}
 
 
 def _default_for_annotation(annotation: Any) -> Any:
