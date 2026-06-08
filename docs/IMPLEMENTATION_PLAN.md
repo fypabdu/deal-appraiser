@@ -387,6 +387,8 @@ Phases run top to bottom: Scaffolding, Foundations, Providers, Storage and Retri
 
 ## Phase 8, Documentation and polish (DOC)
 
+**Status:** DOC-01, DOC-02, DOC-03 -- DONE.
+
 ### DOC-01 README finalize
 - Goal: a portfolio ready front page.
 - Depends on: WEB-02, CLI-01.
