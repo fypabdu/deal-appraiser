@@ -1,0 +1,121 @@
+"""ChromaDB adapter: persistent vector store behind ListingRepository."""
+
+from collections.abc import Sequence
+from typing import Any, cast
+
+import chromadb
+import chromadb.api
+import structlog
+
+from clasicheck.domain.models import Comparable, LaptopSpec
+
+log = structlog.get_logger(__name__)
+
+_DEFAULT_COLLECTION_NAME = "listings"
+_META_EMBED_MODEL_KEY = "embed_model"
+
+
+class EmbedModelMismatchError(Exception):
+    """Raised when the configured embed model does not match the stored collection tag."""
+
+
+class ChromaListingRepository:
+    """ListingRepository backed by a ChromaDB collection."""
+
+    def __init__(
+        self,
+        *,
+        client: chromadb.api.ClientAPI,
+        embed_model: str,
+        collection_name: str = _DEFAULT_COLLECTION_NAME,
+    ) -> None:
+        self._embed_model = embed_model
+        existing = {c.name for c in client.list_collections()}
+
+        if collection_name in existing:
+            self._col = client.get_collection(collection_name)
+            stored_model = self._col.metadata.get(_META_EMBED_MODEL_KEY, "")
+            if stored_model and stored_model != embed_model:
+                raise EmbedModelMismatchError(
+                    f"Collection was built with embed model {stored_model!r} "
+                    f"but {embed_model!r} is configured. Re-index or change the model."
+                )
+        else:
+            self._col = client.create_collection(
+                name=collection_name,
+                metadata={_META_EMBED_MODEL_KEY: embed_model},
+            )
+        log.info(
+            "chroma.ready",
+            collection=collection_name,
+            embed_model=embed_model,
+            count=self._col.count(),
+        )
+
+    def upsert(self, listing_id: str, spec: LaptopSpec, embedding: list[float]) -> None:
+        metadata: dict[str, str | int | float | bool] = {
+            "gpu_tier": spec.gpu_tier,
+            "cpu_tier": spec.cpu_tier,
+            "ram_gb": spec.ram_gb,
+            "storage_gb": spec.storage_gb,
+            "price_lkr": spec.price_lkr,
+            "spec_json": spec.model_dump_json(),
+        }
+        self._col.upsert(
+            ids=[listing_id],
+            embeddings=cast(list[Sequence[float]], [embedding]),
+            metadatas=[metadata],
+        )
+        log.debug("chroma.upsert", listing_id=listing_id)
+
+    def query(
+        self,
+        embedding: list[float],
+        *,
+        gpu_tier: str,
+        top_k: int,
+        ram_gb: int | None = None,
+        storage_gb: int | None = None,
+    ) -> list[Comparable]:
+        where: dict[str, Any] = {"gpu_tier": gpu_tier}
+        if ram_gb is not None:
+            where["ram_gb"] = ram_gb
+        if storage_gb is not None:
+            where["storage_gb"] = storage_gb
+
+        total = self._col.count()
+        if total == 0:
+            return []
+
+        results = self._col.query(
+            query_embeddings=cast(list[Sequence[float]], [embedding]),
+            n_results=min(top_k, total),
+            where=where,
+            include=["metadatas", "distances"],
+        )
+
+        comparables: list[Comparable] = []
+        ids = (results.get("ids") or [[]])[0]
+        metadatas = (results.get("metadatas") or [[]])[0]
+        distances = (results.get("distances") or [[]])[0]
+
+        for lid, meta, dist in zip(ids, metadatas, distances, strict=False):
+            spec = LaptopSpec.model_validate_json(str(meta["spec_json"]))
+            # Chroma returns L2 distance; convert to a 0-1 similarity score.
+            similarity = max(0.0, 1.0 - float(dist))
+            comparables.append(
+                Comparable(listing_id=lid, spec=spec, similarity_score=min(1.0, similarity))
+            )
+
+        log.debug("chroma.query", gpu_tier=gpu_tier, returned=len(comparables))
+        return comparables
+
+    def count(self) -> int:
+        return int(self._col.count())
+
+    def collection_info(self) -> dict[str, Any]:
+        return {
+            "count": self._col.count(),
+            "embed_model": self._col.metadata.get(_META_EMBED_MODEL_KEY, ""),
+            "collection": self._col.name,
+        }

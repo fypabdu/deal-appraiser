@@ -71,6 +71,7 @@ explicit_package_bases = true
 module = "tests.*"
 disallow_untyped_decorators = false
 
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra -q"
