@@ -1,9 +1,12 @@
 """FastAPI application factory and request logging middleware."""
 
 import time
+from pathlib import Path
 
 import structlog
 from fastapi import FastAPI, Request, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 
 from clasicheck.adapters.factory import build_providers
 from clasicheck.adapters.storage.chroma import ChromaListingRepository
@@ -13,6 +16,8 @@ from clasicheck.interfaces.api.routes.ingest import make_ingest_router
 from clasicheck.ports.embeddings import EmbeddingProvider
 from clasicheck.ports.llm import LLMProvider
 from clasicheck.ports.repository import ListingRepository
+
+_WEB_DIR = Path(__file__).parent.parent / "web"
 
 log = structlog.get_logger(__name__)
 
@@ -69,6 +74,14 @@ def create_app(
     @app.get("/health")  # type: ignore[misc]
     async def health() -> dict[str, str]:
         return {"status": "ok", "version": _VERSION}
+
+    templates = Jinja2Templates(directory=str(_WEB_DIR / "templates"))
+
+    @app.get("/")  # type: ignore[misc]
+    async def dashboard(request: Request) -> Response:
+        return templates.TemplateResponse(request, "index.html")
+
+    app.mount("/static", StaticFiles(directory=str(_WEB_DIR / "static")), name="static")
 
     appraise_router = make_appraise_router(llm=llm, embeddings=embeddings, repository=repository)
     ingest_router = make_ingest_router(llm=llm, embeddings=embeddings, repository=repository)

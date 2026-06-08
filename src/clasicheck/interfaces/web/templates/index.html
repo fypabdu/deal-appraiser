@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClasiCheck - Laptop Deal Appraiser</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { color: #1a1a2e; }
+    form { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1.5rem; }
+    input, textarea { padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
+    button { padding: 0.6rem 1.2rem; background: #16213e; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 1rem; }
+    button:hover { background: #0f3460; }
+    #result { margin-top: 2rem; padding: 1rem; background: #f8f9fa; border-radius: 4px; white-space: pre-wrap; display: none; }
+    .verdict-great_deal { color: #2e7d32; font-weight: bold; }
+    .verdict-fair { color: #1565c0; font-weight: bold; }
+    .verdict-overpriced { color: #c62828; font-weight: bold; }
+    .verdict-insufficient_data { color: #6d4c41; font-weight: bold; }
+    #error { color: #c62828; margin-top: 1rem; display: none; }
+  </style>
+</head>
+<body>
+  <h1>ClasiCheck</h1>
+  <p>Appraise a second-hand laptop listing from ikman.lk</p>
+
+  <form id="appraise-form">
+    <input type="text" id="title" placeholder="Listing title" required />
+    <textarea id="description" placeholder="Listing description" rows="4" required></textarea>
+    <input type="number" id="price" placeholder="Price (LKR)" min="1" required />
+    <input type="url" id="url" placeholder="Source URL" required />
+    <button type="submit">Appraise</button>
+  </form>
+
+  <div id="error"></div>
+  <div id="result"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
