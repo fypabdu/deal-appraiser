@@ -4,6 +4,8 @@ import hashlib
 import math
 from typing import Any
 
+from pydantic_core import PydanticUndefined
+
 from clasicheck.domain.models import Comparable, LaptopSpec, Verdict
 
 
@@ -19,7 +21,7 @@ class FakeLLMProvider:
         # by introspecting the Pydantic model's field defaults.
         fields: dict[str, Any] = {}
         for name, field_info in schema.model_fields.items():
-            if field_info.default is not None and not callable(field_info.default):
+            if field_info.default is not PydanticUndefined and not callable(field_info.default):
                 fields[name] = field_info.default
             else:
                 fields[name] = _default_for_annotation(field_info.annotation)
