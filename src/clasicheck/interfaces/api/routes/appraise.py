@@ -1,8 +1,9 @@
 """Appraise endpoint: run the appraisal graph over a single listing."""
 
 import structlog
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
+from clasicheck.domain.models import Verdict
 from clasicheck.graph.builder import run_appraisal
 from clasicheck.interfaces.api.schemas import (
     AppraiseRequest,
@@ -45,7 +46,23 @@ def make_appraise_router(
         recommended = state.get("recommended_price")
 
         if verdict is None or stats_data is None or recommended is None:
-            raise HTTPException(status_code=500, detail="Appraisal did not produce a result")
+            log.warning("api.appraise.insufficient_data", url=req.source_url)
+            empty_stats = StatsOut(
+                median=0.0,
+                iqr=0.0,
+                min=0.0,
+                max=0.0,
+                sample_size=0,
+                low_band=0.0,
+                high_band=0.0,
+            )
+            return AppraiseResponse(
+                verdict=Verdict.INSUFFICIENT_DATA,
+                rendered_text="Not enough comparable listings in the store to appraise this item. Run ingestion first.",
+                recommended_price=req.price_lkr,
+                stats=empty_stats,
+                comparables=[],
+            )
 
         stats_out = StatsOut(
             median=stats_data.median,

@@ -66,6 +66,27 @@ def test_appraise_bad_input_returns_422() -> None:
 
 
 @pytest.mark.unit
+def test_appraise_empty_store_returns_insufficient_data() -> None:
+    app = create_app(
+        llm_override=FakeLLMProvider(),
+        embed_override=FakeEmbeddingProvider(),
+        repo_override=FakeListingRepository(),  # empty
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/appraise",
+            json={
+                "title": "Dell XPS 15 i7",
+                "description": "used good condition",
+                "price_lkr": 148000.0,
+                "source_url": "https://ikman.lk/target",
+            },
+        )
+    assert response.status_code == 200
+    assert response.json()["verdict"] == Verdict.INSUFFICIENT_DATA
+
+
+@pytest.mark.unit
 def test_appraise_negative_price_returns_422() -> None:
     with _client() as client:
         response = client.post(
