@@ -73,18 +73,54 @@ Prerequisites: WSL2 with Ubuntu, Python 3.11 or newer, uv, and Ollama running lo
 1. Install dependencies and create the virtual environment: `make setup`
 2. Pull the local models: `ollama pull nomic-embed-text` and a small chat model of your choice.
 3. Copy `.env.example` to `.env` and adjust values. Leave cloud keys empty to run fully local.
-4. Build the market baseline: `make run-cli ARGS="ingest --query 'laptop'"`
-5. Start the API and dashboard: `make run-api`, then open the local URL it prints.
+4. Seed the market baseline with a fixture file: `make run-cli ARGS="ingest tests/fixtures/sample_listings.json"`
+5. Start the API and dashboard: `make run-api`, then open `http://localhost:8000`.
 
 ## Configuration
 
 All settings load from the environment through pydantic-settings. The `.env` file is never committed. The `.env.example` file documents every variable with a safe placeholder. Required secrets for the selected provider fail fast at startup with a clear message.
 
+Key variables:
+
+| Variable | Default | Description |
+|---|---|---|
+| `LLM_PROVIDER` | `ollama` | `ollama`, `openai`, or `gemini` |
+| `OLLAMA_HOST` | `http://localhost:11434` | Ollama server address |
+| `OLLAMA_LLM_MODEL` | `llama3.1` | Chat model name |
+| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Embedding model name |
+| `OPENAI_API_KEY` | _(none)_ | Required when `LLM_PROVIDER=openai` |
+| `GEMINI_API_KEY` | _(none)_ | Required when `LLM_PROVIDER=gemini` |
+| `CHROMA_PATH` | `./chroma_data` | ChromaDB persistence directory |
+
 ## Usage
 
-- Dashboard: paste an ad link or raw text, read the verdict, and explore the comparison charts.
-- API: `POST /api/appraise` with a link or raw text returns the verdict, explanation, statistics, and comparables shaped for charting.
-- CLI: the `appraise` and `ingest` commands mirror the API over the same core services.
+**Dashboard:** open `http://localhost:8000` after `make run-api`, paste a listing title, description, price, and URL, then read the verdict and explore the comparison charts.
+
+**API:**
+
+```bash
+curl -s http://localhost:8000/health
+# {"status":"ok","version":"0.1.0"}
+
+curl -s -X POST http://localhost:8000/appraise \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Dell XPS 15","description":"i7, 16GB, 512GB SSD, used",
+       "price_lkr":148000,"source_url":"https://ikman.lk/1"}'
+
+curl -s -X POST http://localhost:8000/ingest \
+  -H "Content-Type: application/json" \
+  -d '{"fixture_path":"tests/fixtures/sample_listings.json"}'
+```
+
+**CLI:**
+
+```bash
+# Ingest listings from a fixture file
+make run-cli ARGS="ingest tests/fixtures/sample_listings.json"
+
+# Appraise a listing
+make run-cli ARGS="appraise --title 'Dell XPS 15' --description 'i7 16GB used' --price 148000 --url https://ikman.lk/1"
+```
 
 ## Testing
 
