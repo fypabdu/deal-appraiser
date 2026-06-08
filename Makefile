@@ -2,7 +2,7 @@
 
 help:
 	@echo "Available targets:"
-	@echo "  setup      Create venv and install dependencies"
+	@echo "  setup      Create venv, install deps, and scaffold .env"
 	@echo "  test       Run the unit test suite"
 	@echo "  lint       Run ruff and mypy"
 	@echo "  format     Apply ruff formatting"
@@ -11,6 +11,12 @@ help:
 
 setup:
 	uv sync --all-groups
+	@if [ ! -f .env ]; then \
+		cp .env.example .env; \
+		echo "Created .env from .env.example -- edit it with your settings before running"; \
+	else \
+		echo ".env already exists, skipping"; \
+	fi
 
 test:
 	uv run pytest -m unit --cov=clasicheck --cov-report=term-missing -q

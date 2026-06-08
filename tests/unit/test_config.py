@@ -28,8 +28,9 @@ def test_env_override(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_cloud_provider_missing_key_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_PROVIDER", "openai")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    # Disable .env loading so a local .env file cannot supply the key.
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
-        Settings()
+        Settings(_env_file=None)  # type: ignore[call-arg]
 
 
 @pytest.mark.unit
@@ -37,7 +38,7 @@ def test_gemini_provider_missing_key_raises(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with pytest.raises(ValueError, match="GEMINI_API_KEY"):
-        Settings()
+        Settings(_env_file=None)  # type: ignore[call-arg]
 
 
 @pytest.mark.unit
