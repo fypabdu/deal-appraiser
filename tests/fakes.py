@@ -24,7 +24,7 @@ class FakeLLMProvider:
             if field_info.default is not PydanticUndefined and not callable(field_info.default):
                 fields[name] = field_info.default
             else:
-                fields[name] = _default_for_annotation(field_info.annotation)
+                fields[name] = _default_for_annotation(field_info.annotation, field_name=name)
         return fields
 
 
@@ -90,10 +90,13 @@ class FakeListingRepository:
         return {"count": self.count(), "embed_model": "fake-embed"}
 
 
-def _default_for_annotation(annotation: Any) -> Any:
+def _default_for_annotation(annotation: Any, field_name: str = "") -> Any:
     """Return a safe zero-value for a type annotation."""
     origin = getattr(annotation, "__origin__", None)
     if annotation is str or annotation == "str":
+        # Return a valid enum value string for known enum-backed string fields
+        if field_name == "verdict":
+            return "fair"
         return "fake"
     if annotation is int or annotation == "int":
         return 1
