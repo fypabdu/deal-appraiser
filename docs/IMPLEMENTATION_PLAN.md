@@ -413,3 +413,90 @@ Phases run top to bottom: Scaffolding, Foundations, Providers, Storage and Retri
 - Tests: tracing toggles on and off by config without affecting results.
 - Done when: runs can be traced when enabled.
 - Commit: `feat(observability): add optional graph tracing`
+
+---
+
+## Phase 9, Production readiness (RUN, DATA, UX, SCRAPE)
+
+Tasks identified after completing the scaffolded build. These are required for the app to start, respond correctly, and be genuinely useful.
+
+### RUN-01 Fix module-level app for uvicorn
+- Goal: `make run-api` works without error.
+- Depends on: API-01.
+- Touches: `src/clasicheck/interfaces/api/app.py`.
+- Steps: add a module-level `app = create_app()` so uvicorn can import `clasicheck.interfaces.api.app:app`.
+- Tests: `make run-api` starts without ImportError; existing unit tests stay green.
+- Done when: the server starts with a plain `make run-api`.
+- Commit: `fix(api): expose module-level app for uvicorn`
+
+### RUN-02 Graceful insufficient_data response on thin market
+- Goal: the API never returns 500 when the store is empty or thin.
+- Depends on: RUN-01.
+- Touches: `src/clasicheck/interfaces/api/routes/appraise.py`, `src/clasicheck/domain/rendering.py`.
+- Steps: when the graph ends with `verdict=None` or `stats=None`, build a synthetic `insufficient_data` response using whatever partial state is available rather than raising HTTPException 500.
+- Tests: a request against an empty repository returns HTTP 200 with `verdict=insufficient_data`.
+- Done when: no appraise request can produce a 500.
+- Commit: `fix(api): return insufficient_data instead of 500 on thin market`
+
+### RUN-03 Wire Settings into the graph via create_app
+- Goal: `RETRIEVAL_TOP_K` and `RETRIEVAL_MIN_COMPARABLES` from `.env` are respected.
+- Depends on: RUN-01.
+- Touches: `src/clasicheck/interfaces/api/app.py`, `src/clasicheck/interfaces/cli/main.py`.
+- Steps: pass `settings.retrieval_top_k` and `settings.retrieval_min_comparables` through to `run_appraisal` in both the API route and the CLI command.
+- Tests: setting `RETRIEVAL_MIN_COMPARABLES=1` in the environment causes the graph to proceed with one comparable.
+- Done when: all graph tuning parameters flow from settings, not hardcoded defaults.
+- Commit: `fix(config): wire retrieval settings into graph and CLI`
+
+### DATA-01 Expand seed fixture dataset
+- Goal: enough listings to produce meaningful market statistics across at least three GPU tiers.
+- Depends on: nothing.
+- Touches: `tests/fixtures/sample_listings.json`.
+- Steps: hand-craft at least 20 realistic listings covering three tiers (integrated/entry discrete/mid discrete), with realistic price spread per tier, varied RAM and storage configurations, and a mix of conditions. Prices should be in a plausible LKR range for the Sri Lankan market.
+- Tests: ingesting the expanded fixture and appraising a target produces a non-`insufficient_data` verdict with stats drawn from at least three comparables.
+- Done when: a fresh `make run-cli ARGS="ingest tests/fixtures/sample_listings.json"` seeds a store that produces a real verdict.
+- Commit: `test(fixtures): expand seed dataset to 20+ listings across three tiers`
+
+### UX-01 Dashboard thin-market message
+- Goal: the user sees a helpful message instead of a blank result when data is sparse.
+- Depends on: RUN-02.
+- Touches: `src/clasicheck/interfaces/web/static/app.js`, `src/clasicheck/interfaces/web/templates/index.html`.
+- Steps: when the API returns `verdict=insufficient_data`, display a clear panel explaining that the store does not have enough comparable listings and suggesting the user run ingestion first.
+- Tests: the JS logic for the insufficient_data case is covered by a unit test using a mock response.
+- Done when: an empty-store appraise shows the message rather than silence.
+- Commit: `feat(web): show thin-market message on insufficient_data verdict`
+
+### UX-02 Makefile setup copies .env.example
+- Goal: a new developer runs `make setup` and gets a working `.env` without reading the docs.
+- Depends on: nothing.
+- Touches: `Makefile`.
+- Steps: in the `setup` target, if `.env` does not exist, copy `.env.example` to `.env` and print a one-line notice.
+- Tests: running `make setup` in a directory without `.env` creates the file.
+- Done when: `make setup` is self-sufficient for a first run.
+- Commit: `chore(setup): auto-create .env from example if missing`
+
+### SCRAPE-01 Real ikman.lk scraper
+- Goal: ingest live listings from ikman.lk instead of fixture files.
+- Depends on: user providing the category URL structure and pagination pattern for ikman.lk computers/laptops.
+- Touches: `src/clasicheck/adapters/scraping/ikman.py`, `tests/unit/test_ikman_scraper.py`.
+- Steps: implement the `Scraper` port for ikman.lk. Fetch the laptops category page, paginate to a configurable limit, extract title, description, price, and URL from each listing. Handle missing fields, HTTP errors, and rate limits with logging and backoff.
+- Tests: scraper is tested against saved HTML fixtures so no live network calls are needed in the unit suite.
+- Done when: `IkmanScraper(category_url=..., max_pages=5).scrape()` yields `RawListing` objects and satisfies the `Scraper` protocol.
+- Commit: `feat(scraping): add ikman.lk scraper with pagination`
+
+### SCRAPE-02 Ingest endpoint accepts a live scrape job
+- Goal: refresh the market baseline from the API or CLI without touching the filesystem.
+- Depends on: SCRAPE-01.
+- Touches: `src/clasicheck/interfaces/api/routes/ingest.py`, `src/clasicheck/interfaces/cli/main.py`, `tests/unit/test_api_ingest.py`.
+- Steps: extend the ingest request schema to accept an optional `category_url` field in addition to `fixture_path`. When `category_url` is provided, use `IkmanScraper`. Add a corresponding `--url` option to the CLI `ingest` command.
+- Tests: posting `{"category_url": "..."}` triggers the scraper path (faked) and returns counts.
+- Done when: `POST /ingest` with a URL seeds the store from a live page.
+- Commit: `feat(ingest): accept live category URL in addition to fixture path`
+
+### UX-03 Background ingestion with status polling
+- Goal: long scrape jobs do not block or time out the HTTP response.
+- Depends on: SCRAPE-02.
+- Touches: `src/clasicheck/interfaces/api/routes/ingest.py`, `src/clasicheck/interfaces/api/app.py`.
+- Steps: move ingestion off the request thread using a `BackgroundTask`. Return a job ID immediately. Add a `GET /ingest/{job_id}` endpoint that returns the current counts and a `done` flag.
+- Tests: the initial POST returns immediately with a job ID; polling the status endpoint returns counts that grow over time (tested with a slow fake scraper).
+- Done when: a live scrape of 5+ pages completes in the background without a client timeout.
+- Commit: `feat(ingest): run ingestion as background task with status endpoint`
