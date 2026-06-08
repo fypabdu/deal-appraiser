@@ -35,7 +35,12 @@ class OllamaLLMAdapter:
 
         log.debug("llm.start", model=self._model, prompt_len=len(prompt))
         try:
-            response = self._client.chat(model=self._model, messages=messages)
+            # format="json" prevents llama-family models from wrapping output
+            # in markdown fences, which breaks json.loads at column 0.
+            if schema is not None:
+                response = self._client.chat(model=self._model, messages=messages, format="json")
+            else:
+                response = self._client.chat(model=self._model, messages=messages)
             content: str = response["message"]["content"]
             elapsed = time.monotonic() - start
             log.debug("llm.done", model=self._model, elapsed_s=round(elapsed, 3))

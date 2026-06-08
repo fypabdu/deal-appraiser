@@ -21,6 +21,23 @@ def test_complete_returns_string() -> None:
 
 
 @pytest.mark.unit
+def test_complete_with_schema_passes_json_format() -> None:
+    # llama3.1 wraps JSON responses in markdown fences unless format="json" is
+    # passed. Verify the adapter sends format="json" when a schema is given.
+    from clasicheck.domain.models import LaptopSpec
+
+    mock_client = MagicMock()
+    mock_client.chat.return_value = {"message": {"content": '{"brand": "Dell"}'}}
+
+    with patch("clasicheck.adapters.llm.ollama.ollama.Client", return_value=mock_client):
+        adapter = OllamaLLMAdapter(host="http://localhost:11434", model="llama3.1")
+        adapter.complete("Extract specs.", schema=LaptopSpec)
+
+    _call_kwargs = mock_client.chat.call_args
+    assert _call_kwargs.kwargs.get("format") == "json"
+
+
+@pytest.mark.unit
 def test_complete_with_schema_returns_dict() -> None:
     from clasicheck.domain.models import LaptopSpec
 
