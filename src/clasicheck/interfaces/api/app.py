@@ -5,17 +5,48 @@ import time
 import structlog
 from fastapi import FastAPI, Request, Response
 
+from clasicheck.adapters.factory import build_providers
+from clasicheck.adapters.storage.chroma import ChromaListingRepository
 from clasicheck.config import Settings
+from clasicheck.interfaces.api.routes.appraise import make_appraise_router
+from clasicheck.ports.embeddings import EmbeddingProvider
+from clasicheck.ports.llm import LLMProvider
+from clasicheck.ports.repository import ListingRepository
 
 log = structlog.get_logger(__name__)
 
 _VERSION = "0.1.0"
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Return a configured FastAPI application instance."""
+def create_app(
+    settings: Settings | None = None,
+    *,
+    llm_override: LLMProvider | None = None,
+    embed_override: EmbeddingProvider | None = None,
+    repo_override: ListingRepository | None = None,
+) -> FastAPI:
+    """Return a configured FastAPI application instance.
+
+    The override parameters allow injecting test doubles without touching settings.
+    """
     if settings is None:
         settings = Settings()
+
+    if llm_override is not None and embed_override is not None:
+        llm: LLMProvider = llm_override
+        embeddings: EmbeddingProvider = embed_override
+    else:
+        llm, embeddings = build_providers(settings)
+
+    if repo_override is not None:
+        repository: ListingRepository = repo_override
+    else:
+        import chromadb
+
+        chroma_client = chromadb.PersistentClient(path=settings.chroma_path)
+        repository = ChromaListingRepository(
+            client=chroma_client, embed_model=embeddings.model_name
+        )
 
     app = FastAPI(title="ClasiCheck", version=_VERSION)
 
@@ -37,5 +68,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health")  # type: ignore[misc]
     async def health() -> dict[str, str]:
         return {"status": "ok", "version": _VERSION}
+
+    appraise_router = make_appraise_router(llm=llm, embeddings=embeddings, repository=repository)
+    app.include_router(appraise_router)
 
     return app

@@ -1,0 +1,77 @@
+"""Appraise endpoint: run the appraisal graph over a single listing."""
+
+import structlog
+from fastapi import APIRouter, HTTPException
+
+from clasicheck.graph.builder import run_appraisal
+from clasicheck.interfaces.api.schemas import (
+    AppraiseRequest,
+    AppraiseResponse,
+    ComparableOut,
+    StatsOut,
+)
+from clasicheck.ports.embeddings import EmbeddingProvider
+from clasicheck.ports.llm import LLMProvider
+from clasicheck.ports.repository import ListingRepository
+
+log = structlog.get_logger(__name__)
+
+router = APIRouter()
+
+
+def make_appraise_router(
+    llm: LLMProvider,
+    embeddings: EmbeddingProvider,
+    repository: ListingRepository,
+) -> APIRouter:
+    """Return the appraise router bound to the provided service dependencies."""
+
+    @router.post("/appraise", response_model=AppraiseResponse)  # type: ignore[misc]
+    async def appraise(req: AppraiseRequest) -> AppraiseResponse:
+        log.info("api.appraise", url=req.source_url, price=req.price_lkr)
+        state = run_appraisal(
+            title=req.title,
+            description=req.description,
+            price_lkr=req.price_lkr,
+            source_url=req.source_url,
+            llm=llm,
+            embeddings=embeddings,
+            repository=repository,
+        )
+
+        verdict = state.get("verdict")
+        stats_data = state.get("stats")
+        rendered = state.get("rendered_text", "")
+        recommended = state.get("recommended_price")
+
+        if verdict is None or stats_data is None or recommended is None:
+            raise HTTPException(status_code=500, detail="Appraisal did not produce a result")
+
+        stats_out = StatsOut(
+            median=stats_data.median,
+            iqr=stats_data.iqr,
+            min=stats_data.min,
+            max=stats_data.max,
+            sample_size=stats_data.sample_size,
+            low_band=stats_data.low_band,
+            high_band=stats_data.high_band,
+        )
+        comparables_out = [
+            ComparableOut(
+                listing_id=c.listing_id,
+                brand=c.spec.brand,
+                model=c.spec.model,
+                price_lkr=c.spec.price_lkr,
+                similarity_score=c.similarity_score,
+            )
+            for c in state.get("comparables", [])
+        ]
+        return AppraiseResponse(
+            verdict=verdict,
+            rendered_text=rendered,
+            recommended_price=recommended,
+            stats=stats_out,
+            comparables=comparables_out,
+        )
+
+    return router
