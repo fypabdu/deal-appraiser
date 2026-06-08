@@ -116,3 +116,20 @@ def test_scraper_yields_raw_listing_type(tmp_path: Path) -> None:
         IkmanScraper(CATEGORY_URL, cache_dir=tmp_path, cutoff_year=2026, delay_s=0).scrape()
     )
     assert all(isinstance(item, RawListing) for item in listings)
+
+
+# URL with no page= param -- scraper must append &page=N for pages > 1.
+_NO_PAGE_URL = (
+    "https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&subcategory=laptops"
+)
+
+
+@pytest.mark.unit
+@respx.mock
+def test_scraper_appends_page_param_when_absent(tmp_path: Path) -> None:
+    # Page 1 uses the URL as-is; subsequent pages must append &page=N.
+    respx.get(_NO_PAGE_URL).mock(return_value=httpx.Response(200, text=SERP_HTML))
+    respx.get(AD_URL).mock(return_value=httpx.Response(200, text=AD_HTML))
+
+    list(IkmanScraper(_NO_PAGE_URL, cache_dir=tmp_path, cutoff_year=2026, delay_s=0).scrape())
+    assert (tmp_path / "serp" / "page_0001.json").exists()

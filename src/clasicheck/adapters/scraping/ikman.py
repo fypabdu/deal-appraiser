@@ -146,7 +146,14 @@ class IkmanScraper:
             entries: list[dict[str, Any]] = json.loads(cache_file.read_text())
             log.debug("ikman.serp.cache_hit", page=page_num)
         else:
-            url = re.sub(r"page=\d+", f"page={page_num}", self._category_url)
+            # Replace an existing page= param, or append one for pages > 1.
+            if re.search(r"page=\d+", self._category_url):
+                url = re.sub(r"page=\d+", f"page={page_num}", self._category_url)
+            elif page_num > 1:
+                sep = "&" if "?" in self._category_url else "?"
+                url = f"{self._category_url}{sep}page={page_num}"
+            else:
+                url = self._category_url
             html = self._get(url)
             data = _parse_init_data(html)
             ads_block = data.get("serp", {}).get("ads", {})
