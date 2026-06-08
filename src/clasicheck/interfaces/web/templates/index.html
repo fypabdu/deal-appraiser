@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ClasiCheck - Laptop Deal Appraiser</title>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js" charset="utf-8"></script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
     h1 { color: #1a1a2e; }
     form { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1.5rem; }
     input, textarea { padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
@@ -17,6 +18,8 @@
     .verdict-overpriced { color: #c62828; font-weight: bold; }
     .verdict-insufficient_data { color: #6d4c41; font-weight: bold; }
     #error { color: #c62828; margin-top: 1rem; display: none; }
+    #charts { margin-top: 2rem; display: none; }
+    #chart-dist, #chart-box { margin-bottom: 1.5rem; }
   </style>
 </head>
 <body>
@@ -33,7 +36,9 @@
 
   <div id="error"></div>
   <div id="result"></div>
+  <div id="charts"></div>
 
   <script src="/static/app.js"></script>
+  <script src="/static/charts.js"></script>
 </body>
 </html>

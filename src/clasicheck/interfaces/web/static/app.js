@@ -5,10 +5,11 @@ document.getElementById("appraise-form").addEventListener("submit", async (e) =>
   resultEl.style.display = "none";
   errorEl.style.display = "none";
 
+  const price = parseFloat(document.getElementById("price").value);
   const payload = {
     title: document.getElementById("title").value,
     description: document.getElementById("description").value,
-    price_lkr: parseFloat(document.getElementById("price").value),
+    price_lkr: price,
     source_url: document.getElementById("url").value,
   };
 
@@ -26,6 +27,9 @@ document.getElementById("appraise-form").addEventListener("submit", async (e) =>
     resultEl.className = "verdict-" + data.verdict;
     resultEl.textContent = data.rendered_text;
     resultEl.style.display = "block";
+    if (data.chart_data && typeof renderCharts === "function") {
+      renderCharts(data, data.chart_data);
+    }
   } catch (err) {
     errorEl.textContent = err.message;
     errorEl.style.display = "block";

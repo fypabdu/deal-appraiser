@@ -10,6 +10,7 @@ from clasicheck.interfaces.api.schemas import (
     ComparableOut,
     StatsOut,
 )
+from clasicheck.interfaces.web.charts import build_chart_data
 from clasicheck.ports.embeddings import EmbeddingProvider
 from clasicheck.ports.llm import LLMProvider
 from clasicheck.ports.repository import ListingRepository
@@ -66,12 +67,15 @@ def make_appraise_router(
             )
             for c in state.get("comparables", [])
         ]
-        return AppraiseResponse(
+        appraise_response = AppraiseResponse(
             verdict=verdict,
             rendered_text=rendered,
             recommended_price=recommended,
             stats=stats_out,
             comparables=comparables_out,
         )
+        chart_data = build_chart_data(appraise_response, target_price=req.price_lkr)
+        appraise_response.chart_data = chart_data
+        return appraise_response
 
     return router

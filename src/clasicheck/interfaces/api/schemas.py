@@ -36,3 +36,4 @@ class AppraiseResponse(BaseModel):
     recommended_price: float
     stats: StatsOut
     comparables: list[ComparableOut]
+    chart_data: dict[str, object] | None = None
