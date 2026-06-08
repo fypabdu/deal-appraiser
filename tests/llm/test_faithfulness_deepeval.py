@@ -8,12 +8,12 @@ import pytest
 
 pytest.importorskip("deepeval")
 
-from deepeval.metrics import FaithfulnessMetric  # noqa: E402
-from deepeval.test_case import LLMTestCase  # noqa: E402
+from deepeval.metrics import FaithfulnessMetric
+from deepeval.test_case import LLMTestCase
 
-from clasicheck.domain.taxonomy import normalize_spec  # noqa: E402
-from clasicheck.graph.builder import run_appraisal  # noqa: E402
-from tests.fakes import FakeEmbeddingProvider, FakeListingRepository, FakeLLMProvider  # noqa: E402
+from clasicheck.domain.taxonomy import normalize_spec
+from clasicheck.graph.builder import run_appraisal
+from tests.fakes import FakeEmbeddingProvider, FakeListingRepository, FakeLLMProvider
 
 
 def _seeded_repo(n: int = 5) -> FakeListingRepository:

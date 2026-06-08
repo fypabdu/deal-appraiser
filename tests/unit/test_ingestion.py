@@ -23,7 +23,7 @@ def _make_pipeline(
 
 @pytest.mark.unit
 def test_ingest_fixture_file_returns_counts() -> None:
-    pipeline, repo = _make_pipeline()
+    pipeline, _repo = _make_pipeline()
     result = pipeline.ingest_file(FIXTURES_PATH)
     assert isinstance(result, IngestionResult)
     assert result.ingested >= 1
