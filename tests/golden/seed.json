@@ -1,0 +1,16 @@
+[
+  {
+    "title": "Dell XPS 15 i7-1165G7 16GB 512GB SSD used",
+    "description": "Dell XPS 15, Intel Core i7-1165G7, 16GB RAM, 512GB SSD, Iris Xe graphics. Good condition, no damage, original charger included.",
+    "price_lkr": 210000,
+    "source_url": "https://ikman.lk/en/ad/dell-xps-15-1",
+    "expected_verdict_band": ["great_deal", "fair"]
+  },
+  {
+    "title": "Dell XPS 15 i7-1165G7 16GB 512GB SSD overpriced",
+    "description": "Dell XPS 15, Intel Core i7-1165G7, 16GB RAM, 512GB SSD, Iris Xe graphics. Like new condition.",
+    "price_lkr": 320000,
+    "source_url": "https://ikman.lk/en/ad/dell-xps-15-2",
+    "expected_verdict_band": ["fair", "overpriced"]
+  }
+]
