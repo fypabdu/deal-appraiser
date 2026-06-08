@@ -1,20 +1,146 @@
 [
   {
-    "title": "Dell XPS 15 - Intel Core i7-11800H RTX 3060",
-    "description": "Dell XPS 15 laptop for sale. Intel Core i7-11800H processor, NVIDIA GeForce RTX 3060 GPU, 16GB DDR4 RAM, 512GB NVMe SSD. Excellent condition, used for 6 months. Comes with original charger.",
+    "title": "Dell XPS 15 Intel Core i7-11800H RTX 3060",
+    "description": "Dell XPS 15 9510 for sale. Intel Core i7-11800H processor, NVIDIA GeForce RTX 3060 GPU, 16GB DDR4 RAM, 512GB NVMe SSD. Excellent condition, used for 6 months. Comes with original charger and box.",
     "price_lkr": 320000,
     "source_url": "https://ikman.lk/en/ad/dell-xps-15-colombo-1"
   },
   {
-    "title": "HP Envy 15 - Ryzen 7 5800H 16GB RAM",
-    "description": "HP Envy 15 with AMD Ryzen 7 5800H, Radeon RX Vega integrated graphics, 16GB RAM, 512GB SSD. Good condition. Minor scratches on lid.",
-    "price_lkr": 180000,
-    "source_url": "https://ikman.lk/en/ad/hp-envy-15-gampaha-2"
+    "title": "ASUS ROG Strix G15 Ryzen 7 RTX 3060",
+    "description": "ASUS ROG Strix G15 gaming laptop. AMD Ryzen 7 5800H, NVIDIA RTX 3060 6GB, 16GB DDR4 3200MHz, 1TB NVMe SSD. RGB keyboard, 144Hz display. Used 8 months.",
+    "price_lkr": 295000,
+    "source_url": "https://ikman.lk/en/ad/asus-rog-strix-g15-colombo-2"
   },
   {
-    "title": "Lenovo ThinkPad X1 Carbon i5",
-    "description": "Lenovo ThinkPad X1 Carbon Gen 9. Intel i5-1135G7, Intel Iris Xe Graphics, 8GB LPDDR4X, 256GB SSD. Battery holds 6 hours. Price negotiable.",
+    "title": "HP Omen 15 RTX 3060 i7 Gaming Laptop",
+    "description": "HP Omen 15 with Intel Core i7-11800H, NVIDIA GeForce RTX 3060, 16GB RAM, 512GB SSD. 144Hz FHD display. Good condition with minor wear. Thermal paste replaced.",
+    "price_lkr": 280000,
+    "source_url": "https://ikman.lk/en/ad/hp-omen-15-kandy-3"
+  },
+  {
+    "title": "Lenovo Legion 5 RTX 3060 Ryzen 5",
+    "description": "Lenovo Legion 5 Gen 6. AMD Ryzen 5 5600H, NVIDIA RTX 3060, 16GB DDR4, 512GB NVMe. 165Hz IPS panel. Barely used, 3 months old. Full box with accessories.",
+    "price_lkr": 265000,
+    "source_url": "https://ikman.lk/en/ad/lenovo-legion-5-gampaha-4"
+  },
+  {
+    "title": "MSI GF65 Thin RTX 3060 Core i7",
+    "description": "MSI GF65 Thin gaming laptop. Intel Core i7-10750H, NVIDIA RTX 3060 6GB, 16GB RAM, 512GB NVMe SSD. 144Hz display, thin and light design. Used 1 year, works perfectly.",
+    "price_lkr": 250000,
+    "source_url": "https://ikman.lk/en/ad/msi-gf65-matara-5"
+  },
+  {
+    "title": "Acer Nitro 5 RTX 3060 i5-11400H",
+    "description": "Acer Nitro 5 AN515-57. Intel Core i5-11400H, NVIDIA GeForce RTX 3060, 8GB RAM upgradeable, 512GB SSD. 144Hz FHD display. Small dent on corner, otherwise perfect.",
+    "price_lkr": 235000,
+    "source_url": "https://ikman.lk/en/ad/acer-nitro-5-negombo-6"
+  },
+  {
+    "title": "ASUS TUF Gaming F15 RTX 3060 i7",
+    "description": "ASUS TUF Gaming F15 FX506HM. Intel i7-11800H, NVIDIA RTX 3060, 16GB DDR4, 1TB NVMe. MIL-STD-810H certified. 144Hz display. Used 10 months, good condition.",
+    "price_lkr": 270000,
+    "source_url": "https://ikman.lk/en/ad/asus-tuf-f15-kalutara-7"
+  },
+  {
+    "title": "Dell G15 RTX 3060 Ryzen 7 5800H",
+    "description": "Dell G15 5515 gaming laptop. AMD Ryzen 7 5800H, NVIDIA GeForce RTX 3060, 16GB DDR4, 512GB SSD. 120Hz display. Used 14 months, excellent gaming performance.",
+    "price_lkr": 258000,
+    "source_url": "https://ikman.lk/en/ad/dell-g15-colombo-8"
+  },
+  {
+    "title": "HP Pavilion Gaming RTX 3060 Ryzen 5",
+    "description": "HP Pavilion Gaming 15. AMD Ryzen 5 5600H, NVIDIA RTX 3060, 8GB DDR4 expandable, 512GB SSD. 144Hz IPS. 1 year old, no issues. Charger included.",
+    "price_lkr": 245000,
+    "source_url": "https://ikman.lk/en/ad/hp-pavilion-gaming-kurunegala-9"
+  },
+  {
+    "title": "ASUS ROG G513 RTX 3060 Ryzen 9",
+    "description": "ASUS ROG G513QE. AMD Ryzen 9 5900HX, NVIDIA RTX 3060, 16GB RAM, 512GB SSD. 144Hz QHD display. Slightly used 4 months, still under warranty.",
+    "price_lkr": 310000,
+    "source_url": "https://ikman.lk/en/ad/asus-rog-g513-colombo-10"
+  },
+  {
+    "title": "HP Envy 15 Ryzen 7 5800H Radeon Vega Integrated",
+    "description": "HP Envy 15 with AMD Ryzen 7 5800H, Radeon Vega integrated graphics, 16GB DDR4 RAM, 512GB SSD. Slim design, good condition with minor scratches on lid. Battery lasts 5 hours.",
+    "price_lkr": 178000,
+    "source_url": "https://ikman.lk/en/ad/hp-envy-15-gampaha-11"
+  },
+  {
+    "title": "ASUS VivoBook 15 i5 GTX 1660 Ti",
+    "description": "ASUS VivoBook 15 with Intel Core i5-10300H, NVIDIA GTX 1660 Ti, 8GB DDR4, 512GB SSD. 120Hz display. One year old, excellent condition. Original charger included.",
+    "price_lkr": 205000,
+    "source_url": "https://ikman.lk/en/ad/asus-vivobook-15-colombo-12"
+  },
+  {
+    "title": "Lenovo IdeaPad Gaming 3 GTX 1660 Ti Ryzen 5",
+    "description": "Lenovo IdeaPad Gaming 3 15ACH6. AMD Ryzen 5 5600H, NVIDIA GTX 1660 Ti 6GB, 8GB RAM, 512GB NVMe. 120Hz FHD. 18 months old, no hardware issues. Fast SSD.",
+    "price_lkr": 190000,
+    "source_url": "https://ikman.lk/en/ad/lenovo-ideapad-gaming-3-kandy-13"
+  },
+  {
+    "title": "Acer Aspire 7 GTX 1660 Ti i5-9300H",
+    "description": "Acer Aspire 7 A715-74G. Intel Core i5-9300H, NVIDIA GeForce GTX 1660 Ti, 8GB RAM, 512GB SSD. Good budget gaming laptop. 2 years old, keyboard slightly worn.",
+    "price_lkr": 168000,
+    "source_url": "https://ikman.lk/en/ad/acer-aspire-7-negombo-14"
+  },
+  {
+    "title": "Dell G3 15 GTX 1660 Ti Core i7",
+    "description": "Dell G3 3590 gaming laptop. Intel Core i7-9750H, NVIDIA GTX 1660 Ti 6GB, 16GB DDR4, 256GB SSD + 1TB HDD. 60Hz IPS display. 2.5 years old, good working condition.",
+    "price_lkr": 185000,
+    "source_url": "https://ikman.lk/en/ad/dell-g3-15-matara-15"
+  },
+  {
+    "title": "HP Pavilion 15 GTX 1660 Ti Ryzen 5",
+    "description": "HP Pavilion 15-ec1071AX. AMD Ryzen 5 4600H, NVIDIA GTX 1660 Ti, 8GB DDR4, 512GB NVMe. 144Hz display. 20 months old, battery replaced 3 months ago. No issues.",
+    "price_lkr": 175000,
+    "source_url": "https://ikman.lk/en/ad/hp-pavilion-15-kurunegala-16"
+  },
+  {
+    "title": "MSI GF63 GTX 1660 Ti Core i7",
+    "description": "MSI GF63 Thin 10SCXR. Intel Core i7-10750H, NVIDIA GTX 1660 Ti, 16GB DDR4, 512GB NVMe SSD. Thin gaming laptop. 15 months old, minor scratches on body.",
+    "price_lkr": 195000,
+    "source_url": "https://ikman.lk/en/ad/msi-gf63-colombo-17"
+  },
+  {
+    "title": "Lenovo ThinkPad X1 Carbon i5 Intel Iris Xe",
+    "description": "Lenovo ThinkPad X1 Carbon Gen 9. Intel Core i5-1135G7, Intel Iris Xe Graphics, 8GB LPDDR4X, 256GB SSD. Business ultrabook, battery holds 6 hours. Price negotiable.",
     "price_lkr": 145000,
-    "source_url": "https://ikman.lk/en/ad/lenovo-thinkpad-kandy-3"
+    "source_url": "https://ikman.lk/en/ad/lenovo-thinkpad-x1-kandy-18"
+  },
+  {
+    "title": "Dell XPS 13 i7 Intel Iris Xe",
+    "description": "Dell XPS 13 9310 ultrabook. Intel Core i7-1185G7, Intel Iris Xe integrated graphics, 16GB LPDDR4x, 512GB NVMe SSD. Compact 13-inch 4K display. 14 months old, excellent condition.",
+    "price_lkr": 195000,
+    "source_url": "https://ikman.lk/en/ad/dell-xps-13-colombo-19"
+  },
+  {
+    "title": "ASUS ZenBook 14 i5 Intel Iris Xe",
+    "description": "ASUS ZenBook 14 UX425EA. Intel Core i5-1135G7, Intel Iris Xe Graphics, 8GB LPDDR4X, 512GB SSD. Slim lightweight ultrabook, OLED display option. 10 months old, like new.",
+    "price_lkr": 155000,
+    "source_url": "https://ikman.lk/en/ad/asus-zenbook-14-gampaha-20"
+  },
+  {
+    "title": "HP Spectre x360 i7 Intel Iris Xe",
+    "description": "HP Spectre x360 14-ea0. Intel Core i7-1165G7, Intel Iris Xe Graphics, 16GB DDR4, 512GB NVMe. 2-in-1 convertible, OLED touchscreen. 1 year old, pristine condition with stylus.",
+    "price_lkr": 215000,
+    "source_url": "https://ikman.lk/en/ad/hp-spectre-x360-colombo-21"
+  },
+  {
+    "title": "Lenovo Yoga Slim 7 i5 Intel Iris Xe",
+    "description": "Lenovo Yoga Slim 7 82A300 series. Intel Core i5-1135G7, Intel Iris Xe, 16GB RAM, 512GB SSD. Ultra-slim premium build. 8 months old, excellent condition, original box.",
+    "price_lkr": 148000,
+    "source_url": "https://ikman.lk/en/ad/lenovo-yoga-slim-7-negombo-22"
+  },
+  {
+    "title": "Acer Swift 3 i7 Intel Iris Xe",
+    "description": "Acer Swift 3 SF314-59. Intel Core i7-1165G7, Intel Iris Xe Graphics, 16GB LPDDR4X, 512GB NVMe SSD. Slim and light everyday laptop. 16 months old, no scratches, full working.",
+    "price_lkr": 165000,
+    "source_url": "https://ikman.lk/en/ad/acer-swift-3-kalutara-23"
+  },
+  {
+    "title": "Microsoft Surface Laptop 4 i5 Intel Iris Xe",
+    "description": "Microsoft Surface Laptop 4 13.5 inch. Intel Core i5-1145G7, Intel Iris Xe, 8GB RAM, 256GB SSD. Premium build quality, excellent keyboard. 1.5 years old, minor wear on keyboard area.",
+    "price_lkr": 158000,
+    "source_url": "https://ikman.lk/en/ad/microsoft-surface-laptop-4-colombo-24"
   }
 ]

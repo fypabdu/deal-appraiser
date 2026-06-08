@@ -21,7 +21,7 @@ def test_fixture_scraper_satisfies_protocol() -> None:
 def test_fixture_scraper_yields_raw_listings() -> None:
     scraper = FixtureScraper(FIXTURES_PATH)
     listings = list(scraper.scrape())
-    assert len(listings) == 3
+    assert len(listings) >= 20
     assert all(isinstance(item, RawListing) for item in listings)
 
 
