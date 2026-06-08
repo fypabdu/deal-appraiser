@@ -50,7 +50,7 @@ packages = ["src/clasicheck"]
 
 [tool.ruff]
 line-length = 100
-src = ["src"]
+src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "C4", "PTH", "RUF"]
