@@ -110,3 +110,33 @@ def test_collection_info_contains_keys() -> None:
     assert "count" in info
     assert "embed_model" in info
     assert info["embed_model"] == "nomic-embed-text"
+
+
+@pytest.mark.unit
+def test_collection_uses_cosine_space() -> None:
+    # L2 distances for 768-dim embeddings are in the range 40-150, so
+    # 1-dist is deeply negative and similarity_score collapses to 0.0
+    # for every result. Cosine space returns distances in [0, 1] for
+    # unit-normalised vectors, making the conversion correct.
+    import chromadb
+
+    client = chromadb.EphemeralClient()
+    col_name = f"listings_{next(_col_counter)}"
+    ChromaListingRepository(client=client, embed_model="test", collection_name=col_name)
+    col = client.get_collection(col_name)
+    assert col.metadata.get("hnsw:space") == "cosine"
+
+
+@pytest.mark.unit
+def test_query_returns_nonzero_similarity_for_similar_embeddings() -> None:
+    # With L2 space, distances for 768-dim embeddings are ~40-150, so
+    # 1-dist is deeply negative and clips to 0.0. With cosine space,
+    # a stored embedding queried with a close-but-different vector should
+    # return a meaningful (> 0) similarity score.
+    repo = _make_chroma_repo()
+    stored = [0.5] * 768
+    # Slightly perturbed query vector -- still very similar under cosine.
+    query = [0.5 + (0.001 * (i % 10)) for i in range(768)]
+    repo.upsert("id-1", _make_spec(), stored)
+    results = repo.query(embedding=query, gpu_tier="rtx_3060", top_k=5)
+    assert results[0].similarity_score > 0.5

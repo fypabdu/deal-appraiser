@@ -43,7 +43,11 @@ class ChromaListingRepository:
         else:
             self._col = client.create_collection(
                 name=collection_name,
-                metadata={_META_EMBED_MODEL_KEY: embed_model},
+                # Cosine space keeps distances in [0, 1] for unit-normalised
+                # embeddings (nomic-embed-text produces unit vectors), so the
+                # conversion similarity = 1 - dist is correct. L2 space returns
+                # distances of 40-150 for 768-dim vectors, collapsing all scores to 0.
+                metadata={_META_EMBED_MODEL_KEY: embed_model, "hnsw:space": "cosine"},
             )
         log.info(
             "chroma.ready",
@@ -101,7 +105,7 @@ class ChromaListingRepository:
 
         for lid, meta, dist in zip(ids, metadatas, distances, strict=False):
             spec = LaptopSpec.model_validate_json(str(meta["spec_json"]))
-            # Chroma returns L2 distance; convert to a 0-1 similarity score.
+            # cosine distance = 1 - cosine_similarity, so similarity = 1 - dist.
             similarity = max(0.0, 1.0 - float(dist))
             comparables.append(
                 Comparable(listing_id=lid, spec=spec, similarity_score=min(1.0, similarity))
