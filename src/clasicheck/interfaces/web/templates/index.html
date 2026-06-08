@@ -18,6 +18,10 @@
     .verdict-overpriced { color: #c62828; font-weight: bold; }
     .verdict-insufficient_data { color: #6d4c41; font-weight: bold; }
     #error { color: #c62828; margin-top: 1rem; display: none; }
+    #thin-market-banner { margin-top: 2rem; padding: 1.25rem 1.5rem; background: #fff8e1; border-left: 4px solid #f9a825; border-radius: 4px; display: none; }
+    #thin-market-banner h3 { margin: 0 0 0.5rem; color: #6d4c41; }
+    #thin-market-banner p { margin: 0.25rem 0; color: #4e342e; }
+    #thin-market-banner code { background: #efebe9; padding: 0.1rem 0.3rem; border-radius: 2px; font-family: monospace; }
     #charts { margin-top: 2rem; display: none; }
     #chart-dist, #chart-box { margin-bottom: 1.5rem; }
   </style>
@@ -35,6 +39,13 @@
   </form>
 
   <div id="error"></div>
+  <div id="thin-market-banner" style="display:none">
+    <h3>Not enough data</h3>
+    <p>The vector store does not have enough comparable listings to appraise this item.</p>
+    <p>Ingest some listings first:</p>
+    <p><code>uv run clasicheck ingest tests/fixtures/sample_listings.json</code></p>
+    <p>Then try appraising again.</p>
+  </div>
   <div id="result"></div>
   <div id="charts"></div>
 

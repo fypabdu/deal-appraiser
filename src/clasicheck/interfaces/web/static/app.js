@@ -24,11 +24,18 @@ document.getElementById("appraise-form").addEventListener("submit", async (e) =>
       throw new Error(err.detail || "Request failed");
     }
     const data = await resp.json();
-    resultEl.className = "verdict-" + data.verdict;
-    resultEl.textContent = data.rendered_text;
-    resultEl.style.display = "block";
-    if (data.chart_data && typeof renderCharts === "function") {
-      renderCharts(data, data.chart_data);
+    const bannerEl = document.getElementById("thin-market-banner");
+    if (data.verdict === "insufficient_data") {
+      bannerEl.style.display = "block";
+      resultEl.style.display = "none";
+    } else {
+      bannerEl.style.display = "none";
+      resultEl.className = "verdict-" + data.verdict;
+      resultEl.textContent = data.rendered_text;
+      resultEl.style.display = "block";
+      if (data.chart_data && typeof renderCharts === "function") {
+        renderCharts(data, data.chart_data);
+      }
     }
   } catch (err) {
     errorEl.textContent = err.message;

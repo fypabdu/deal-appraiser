@@ -30,3 +30,11 @@ def test_dashboard_page_contains_form() -> None:
     with _client() as client:
         response = client.get("/")
     assert b"<form" in response.content or b"appraise" in response.content.lower()
+
+
+@pytest.mark.unit
+def test_dashboard_page_contains_insufficient_data_hook() -> None:
+    # The JS must handle insufficient_data to show the thin-market banner.
+    with _client() as client:
+        response = client.get("/")
+    assert b"insufficient_data" in response.content
