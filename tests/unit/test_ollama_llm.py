@@ -81,3 +81,19 @@ def test_complete_with_invalid_json_raises() -> None:
         adapter = OllamaLLMAdapter(host="http://localhost:11434", model="llama3.1")
         with pytest.raises(ValueError, match="JSON"):
             adapter.complete("Extract specs.", schema=LaptopSpec)
+
+
+@pytest.mark.unit
+def test_complete_with_none_content_raises_value_error_not_type_error() -> None:
+    # Ollama can return content=None on some error paths; without a guard this
+    # becomes a TypeError from json.loads(None) which bypasses ExtractionService
+    # retry logic (which only catches ValueError/KeyError).
+    from clasicheck.domain.models import LaptopSpec
+
+    mock_client = MagicMock()
+    mock_client.chat.return_value = {"message": {"content": None}}
+
+    with patch("clasicheck.adapters.llm.ollama.ollama.Client", return_value=mock_client):
+        adapter = OllamaLLMAdapter(host="http://localhost:11434", model="llama3.1")
+        with pytest.raises(ValueError):
+            adapter.complete("Extract specs.", schema=LaptopSpec)

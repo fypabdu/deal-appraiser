@@ -36,18 +36,10 @@ def _parse_init_data(html: str) -> dict[str, Any]:
     if not m:
         raise ValueError("window.initialData not found in page")
     start = m.end()
-    depth, i = 0, start
-    while i < len(html):
-        c = html[i]
-        if c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0:
-                break
-        i += 1
-    result: dict[str, Any] = json.loads(html[start : i + 1])
-    return result
+    # raw_decode handles nested braces inside string values correctly; brace
+    # counting does not (an unbalanced "{" in a description would mis-slice).
+    result, _ = json.JSONDecoder().raw_decode(html, start)
+    return result  # type: ignore[no-any-return]
 
 
 def _price_to_float(price_str: str) -> float | None:

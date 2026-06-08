@@ -44,7 +44,10 @@ class OllamaLLMAdapter:
             raise
 
         if schema is None:
-            return content
+            return content or ""
+
+        if not content:
+            raise ValueError(f"Empty response from model {self._model!r}")
 
         try:
             return json.loads(content)  # type: ignore[no-any-return]

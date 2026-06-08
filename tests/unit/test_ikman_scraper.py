@@ -7,7 +7,7 @@ import httpx
 import pytest
 import respx
 
-from clasicheck.adapters.scraping.ikman import IkmanScraper, oid_to_date
+from clasicheck.adapters.scraping.ikman import IkmanScraper, _parse_init_data, oid_to_date
 from clasicheck.domain.models import RawListing
 from clasicheck.ports.scraper import Scraper
 
@@ -16,6 +16,18 @@ AD_HTML = (Path(__file__).parent.parent / "fixtures" / "html" / "ikman_ad.html")
 
 CATEGORY_URL = "https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&buy_now=0&urgent=0&page=1&enum.item_type=laptop"
 AD_URL = "https://ikman.lk/en/ad/dell-i5-8th-gen-for-sale-colombo"
+
+
+@pytest.mark.unit
+def test_parse_init_data_handles_unbalanced_brace_in_string() -> None:
+    # An unbalanced "{" in a JSON string value causes the brace-counting parser
+    # to consume too far and produce wrong output or garbage. A proper JSON
+    # decoder must be used instead of brace-counting.
+    # The description ends with "{SSD" -- one unmatched open brace.
+    html = '<script>window.initialData = {"desc": "512GB {SSD", "n": 1};\n</script>'
+    result = _parse_init_data(html)
+    assert result["desc"] == "512GB {SSD"
+    assert result["n"] == 1
 
 
 @pytest.mark.unit
