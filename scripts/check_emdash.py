@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Fail if any tracked file contains an em dash character."""
+
 import sys
 from pathlib import Path
 
-EM_DASH = "—"
+EM_DASH = "\u2014"
 
 errors: list[str] = []
 for path_str in sys.argv[1:]:
