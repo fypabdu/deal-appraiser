@@ -420,6 +420,8 @@ Phases run top to bottom: Scaffolding, Foundations, Providers, Storage and Retri
 
 Tasks identified after completing the scaffolded build. These are required for the app to start, respond correctly, and be genuinely useful.
 
+**Status:** RUN-01, RUN-02, RUN-03, DATA-01, UX-01, UX-02, UX-03 -- DONE. SCRAPE-01 and SCRAPE-02 are blocked on the user providing the ikman.lk URL structure and pagination pattern.
+
 ### RUN-01 Fix module-level app for uvicorn
 - Goal: `make run-api` works without error.
 - Depends on: API-01.
