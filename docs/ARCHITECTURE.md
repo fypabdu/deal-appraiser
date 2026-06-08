@@ -58,16 +58,14 @@ A deterministic check confirms that every figure in the output comes from comput
 
 ```mermaid
 flowchart TD
-  A[parse_target] --> B[retrieve]
-  B -->|comparables below minimum| R[relax one constraint]
-  R --> B
-  B -->|enough comparables| C[compute_stats]
-  C --> D[verdict]
+  A[parse_target] --> B[retrieve and stats]
+  B -->|comparables below minimum and retries left| B
+  B -->|enough comparables| D[verdict]
+  B -->|retries exhausted| H[end]
   D --> E[render]
-  E --> F[guard]
-  F -->|fail, retries left| D
-  F -->|pass| G[done]
-  F -->|retries exhausted| H[fail clearly]
+  E -->|guard passes| G[end]
+  E -->|guard fails and retries left| D
+  E -->|retries exhausted| H
 ```
 
 ## 4. Retrieval design (key decision)
@@ -89,17 +87,15 @@ The appraisal model never emits free numbers. The verdict node returns a typed o
 
 Nodes:
 
-- parse_target: raw ad to LaptopSpec via structured extraction.
-- retrieve: hybrid retrieval to a comparable set.
-- compute_stats: median, inter quartile range, minimum, maximum, sample size, and a confidence band.
-- verdict: a structured verdict object from the model, constrained to computed values.
-- render: template the explanation from computed numbers.
-- guard: deterministic faithfulness check.
+- parse_target: raw ad text to LaptopSpec via structured LLM extraction.
+- retrieve and stats: hybrid retrieval to a comparable set, followed immediately by computing statistics (median, IQR, min, max, confidence band) over those comparables.
+- verdict: a structured verdict object from the model, constrained to computed values. Recommended price is clamped to the observed range.
+- render: template the explanation from computed numbers only. No model call.
 
-Conditional edges:
+Conditional edges (in `graph/edges.py`):
 
-- After retrieve, if the comparable count is below the minimum, an adaptive step relaxes one constraint (for example GPU tier only) and retries, up to a limit.
-- After guard, if validation fails, control returns to verdict for a bounded number of regeneration attempts, then fails clearly.
+- After retrieve: if the comparable count is below the minimum threshold and attempts remain, re-run retrieve. If attempts are exhausted, terminate.
+- After render: the deterministic faithfulness guard (`guardrails/faithfulness.py`) validates that every large number in the rendered text is grounded. If it fails and verdict attempts remain, return to verdict. Otherwise terminate.
 
 This adaptivity is the reason the workflow is a graph and not a straight pipeline.
 
