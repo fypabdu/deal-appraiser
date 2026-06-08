@@ -66,6 +66,7 @@ strict = true
 files = ["src/"]
 mypy_path = "src"
 explicit_package_bases = true
+warn_unused_ignores = false
 
 [[tool.mypy.overrides]]
 module = "tests.*"

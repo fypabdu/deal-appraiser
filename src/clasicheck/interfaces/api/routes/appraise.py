@@ -23,6 +23,9 @@ def make_appraise_router(
     llm: LLMProvider,
     embeddings: EmbeddingProvider,
     repository: ListingRepository,
+    *,
+    top_k: int = 10,
+    min_comparables: int = 3,
 ) -> APIRouter:
     """Return the appraise router bound to the provided service dependencies."""
     router = APIRouter()
@@ -38,6 +41,8 @@ def make_appraise_router(
             llm=llm,
             embeddings=embeddings,
             repository=repository,
+            top_k=top_k,
+            min_comparables=min_comparables,
         )
 
         verdict = state.get("verdict")

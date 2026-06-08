@@ -1,0 +1,243 @@
+"""ikman.lk scraper: paginate the laptops SERP, fetch detail pages, cache raw JSON."""
+
+import json
+import re
+import time
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+import structlog
+
+from clasicheck.domain.models import RawListing
+
+log = structlog.get_logger(__name__)
+
+_BASE = "https://ikman.lk"
+_UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+# Regex to extract window.initialData JSON from any ikman page.
+_INIT_DATA_RE = re.compile(r"window\.initialData\s*=\s*")
+
+
+def oid_to_date(oid: str) -> datetime:
+    """Return the UTC datetime encoded in the first 4 bytes of a MongoDB ObjectID."""
+    ts = int(oid[:8], 16)
+    return datetime.fromtimestamp(ts, tz=UTC)
+
+
+def _parse_init_data(html: str) -> dict[str, Any]:
+    """Extract and parse the window.initialData JSON object from an ikman page."""
+    m = _INIT_DATA_RE.search(html)
+    if not m:
+        raise ValueError("window.initialData not found in page")
+    start = m.end()
+    depth, i = 0, start
+    while i < len(html):
+        c = html[i]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        i += 1
+    result: dict[str, Any] = json.loads(html[start : i + 1])
+    return result
+
+
+def _price_to_float(price_str: str) -> float | None:
+    """Parse 'Rs 75,900' -> 75900.0. Returns None on failure."""
+    cleaned = re.sub(r"[^\d.]", "", price_str.replace(",", ""))
+    try:
+        return float(cleaned) if cleaned else None
+    except ValueError:
+        return None
+
+
+class IkmanScraper:
+    """Scrape laptop listings from ikman.lk with caching and incremental updates.
+
+    On first run paginates up to max_pages or until ads older than cutoff_year.
+    On subsequent runs stops when the stored cursor ID is encountered -- only
+    yielding ads posted since the last run.
+
+    Raw SERP and ad-detail JSON are written to cache_dir before any domain
+    conversion, enabling reprocessing without re-scraping.
+    """
+
+    def __init__(
+        self,
+        category_url: str,
+        *,
+        cache_dir: Path,
+        cutoff_year: int = 2026,
+        max_pages: int = 400,
+        delay_s: float = 1.5,
+        client: httpx.Client | None = None,
+    ) -> None:
+        self._category_url = category_url
+        self._cache_dir = cache_dir
+        self._cutoff_year = cutoff_year
+        self._max_pages = max_pages
+        self._delay_s = delay_s
+        self._client = client or httpx.Client(
+            headers={"User-Agent": _UA}, follow_redirects=True, timeout=30
+        )
+        (cache_dir / "serp").mkdir(parents=True, exist_ok=True)
+        (cache_dir / "ads").mkdir(parents=True, exist_ok=True)
+
+    # ------------------------------------------------------------------ public
+
+    def scrape(self) -> Iterator[RawListing]:
+        """Yield RawListings for new ads not yet in the cache."""
+        cursor_id = self._load_cursor()
+        new_cursor_id: str | None = None
+
+        for page_num in range(1, self._max_pages + 1):
+            entries, stop = self._fetch_serp_page(page_num)
+            for entry in entries:
+                oid_year = oid_to_date(entry["id"]).year
+                if entry["id"] == cursor_id:
+                    log.info(
+                        "ikman.scraper.cursor_reached",
+                        page=page_num,
+                        cursor_id=cursor_id,
+                    )
+                    if new_cursor_id:
+                        self._save_cursor(new_cursor_id)
+                    return
+                if oid_year < self._cutoff_year:
+                    log.info(
+                        "ikman.scraper.cutoff_reached",
+                        page=page_num,
+                        oid_year=oid_year,
+                        cutoff=self._cutoff_year,
+                    )
+                    if new_cursor_id:
+                        self._save_cursor(new_cursor_id)
+                    return
+                # First non-featured/non-top ad becomes the new cursor.
+                if (
+                    new_cursor_id is None
+                    and not entry.get("isFeaturedAd")
+                    and not entry.get("isTopAd")
+                ):
+                    new_cursor_id = entry["id"]
+
+                slug = entry["slug"]
+                ad_raw = self._fetch_ad(slug)
+                if ad_raw is None:
+                    continue
+                listing = self._to_raw_listing(ad_raw)
+                if listing:
+                    yield listing
+
+            if stop:
+                break
+            if page_num < self._max_pages:
+                time.sleep(self._delay_s)
+
+        if new_cursor_id:
+            self._save_cursor(new_cursor_id)
+
+    # ----------------------------------------------------------------- private
+
+    def _fetch_serp_page(self, page_num: int) -> tuple[list[dict[str, Any]], bool]:
+        """Return (entries, stop) where stop=True means no need to continue paging."""
+        cache_file = self._cache_dir / "serp" / f"page_{page_num:04d}.json"
+        if cache_file.exists():
+            entries: list[dict[str, Any]] = json.loads(cache_file.read_text())
+            log.debug("ikman.serp.cache_hit", page=page_num)
+        else:
+            url = re.sub(r"page=\d+", f"page={page_num}", self._category_url)
+            html = self._get(url)
+            data = _parse_init_data(html)
+            ads_block = data.get("serp", {}).get("ads", {})
+            if ads_block.get("type") != "Success":
+                return [], True
+            ads_data = ads_block["data"]
+            entries = ads_data.get("ads", [])
+            cache_file.write_text(json.dumps(entries, ensure_ascii=False))
+            log.info("ikman.serp.fetched", page=page_num, count=len(entries))
+
+        if not entries:
+            return [], True
+        return entries, False
+
+    def _fetch_ad(self, slug: str) -> dict[str, Any] | None:
+        """Fetch and cache an ad detail page; return the raw ad dict or None."""
+        cache_file = self._cache_dir / "ads" / f"{slug}.json"
+        if cache_file.exists():
+            cached: dict[str, Any] = json.loads(cache_file.read_text())
+            return cached
+
+        url = f"{_BASE}/en/ad/{slug}"
+        time.sleep(self._delay_s)
+        html = self._get(url)
+        try:
+            data = _parse_init_data(html)
+        except ValueError:
+            log.warning("ikman.ad.parse_error", slug=slug)
+            return None
+        ad_block = data.get("adDetail", {})
+        if ad_block.get("type") != "Success":
+            log.warning("ikman.ad.not_found", slug=slug)
+            return None
+        ad: dict[str, Any] = ad_block["data"]["ad"]
+        cache_file.write_text(json.dumps(ad, ensure_ascii=False))
+        log.info("ikman.ad.fetched", slug=slug)
+        return ad
+
+    def _to_raw_listing(self, ad: dict[str, Any]) -> RawListing | None:
+        title = ad.get("title", "")
+        description = ad.get("description", "")
+        slug = ad.get("slug", "")
+        money = ad.get("money") or {}
+        price_str = money.get("amount", "")
+        price_lkr = _price_to_float(price_str)
+        if not price_lkr or not title:
+            log.warning("ikman.ad.skip_incomplete", slug=slug)
+            return None
+        return RawListing(
+            title=title,
+            description=description,
+            price_lkr=price_lkr,
+            source_url=f"{_BASE}/en/ad/{slug}",
+        )
+
+    def _get(self, url: str) -> str:
+        try:
+            response = self._client.get(url)
+            response.raise_for_status()
+            return response.text  # type: ignore[no-any-return]
+        except httpx.HTTPError as exc:
+            log.error("ikman.http_error", url=url, error=str(exc))
+            raise
+
+    def _cursor_file(self) -> Path:
+        return self._cache_dir / "cursor.json"
+
+    def _load_cursor(self) -> str | None:
+        f = self._cursor_file()
+        if f.exists():
+            data: dict[str, Any] = json.loads(f.read_text())
+            raw = data.get("newest_id")
+            return str(raw) if raw is not None else None
+        return None
+
+    def _save_cursor(self, newest_id: str) -> None:
+        self._cursor_file().write_text(
+            json.dumps(
+                {
+                    "newest_id": newest_id,
+                    "saved_at": datetime.now(tz=UTC).isoformat(),
+                },
+                ensure_ascii=False,
+            )
+        )
+        log.info("ikman.cursor.saved", newest_id=newest_id)

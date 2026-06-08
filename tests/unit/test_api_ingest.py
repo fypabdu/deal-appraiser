@@ -87,3 +87,50 @@ def test_ingest_status_reaches_done() -> None:
         data = status.json()
     assert data["status"] == "done"
     assert data["ingested"] >= 0
+
+
+@pytest.mark.unit
+def test_ingest_neither_path_nor_url_returns_422() -> None:
+    with _client() as client:
+        response = client.post("/ingest", json={})
+    assert response.status_code == 422
+
+
+@pytest.mark.unit
+def test_ingest_both_path_and_url_returns_422() -> None:
+    with _client() as client:
+        response = client.post(
+            "/ingest",
+            json={"fixture_path": str(FIXTURES_PATH), "category_url": "https://ikman.lk/en/ads"},
+        )
+    assert response.status_code == 422
+
+
+@pytest.mark.unit
+def test_ingest_category_url_triggers_scraper_path(tmp_path: Path) -> None:
+    import httpx
+    import respx
+
+    from tests.fixtures.html import AD_HTML, SERP_HTML
+
+    serp_url = "https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&buy_now=0&urgent=0&page=1&enum.item_type=laptop"
+    ad_url = "https://ikman.lk/en/ad/dell-i5-8th-gen-for-sale-colombo"
+
+    with respx.mock:
+        respx.get(serp_url).mock(return_value=httpx.Response(200, text=SERP_HTML))
+        respx.get(ad_url).mock(return_value=httpx.Response(200, text=AD_HTML))
+
+        app = create_app(
+            llm_override=FakeLLMProvider(),
+            embed_override=FakeEmbeddingProvider(),
+            repo_override=FakeListingRepository(),
+            scrape_cache_dir=tmp_path,
+        )
+        with TestClient(app) as client:
+            response = client.post(
+                "/ingest",
+                json={"category_url": serp_url},
+            )
+    assert response.status_code == 200
+    data = response.json()
+    assert "ingested" in data

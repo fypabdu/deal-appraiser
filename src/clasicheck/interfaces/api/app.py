@@ -30,6 +30,7 @@ def create_app(
     llm_override: LLMProvider | None = None,
     embed_override: EmbeddingProvider | None = None,
     repo_override: ListingRepository | None = None,
+    scrape_cache_dir: Path | None = None,
 ) -> FastAPI:
     """Return a configured FastAPI application instance.
 
@@ -83,8 +84,19 @@ def create_app(
 
     app.mount("/static", StaticFiles(directory=str(_WEB_DIR / "static")), name="static")
 
-    appraise_router = make_appraise_router(llm=llm, embeddings=embeddings, repository=repository)
-    ingest_router = make_ingest_router(llm=llm, embeddings=embeddings, repository=repository)
+    appraise_router = make_appraise_router(
+        llm=llm,
+        embeddings=embeddings,
+        repository=repository,
+        top_k=settings.retrieval_top_k,
+        min_comparables=settings.retrieval_min_comparables,
+    )
+    ingest_router = make_ingest_router(
+        llm=llm,
+        embeddings=embeddings,
+        repository=repository,
+        scrape_cache_dir=scrape_cache_dir,
+    )
     app.include_router(appraise_router)
     app.include_router(ingest_router)
 

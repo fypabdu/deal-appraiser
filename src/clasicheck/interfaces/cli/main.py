@@ -55,13 +55,28 @@ def create_cli(
     cli = typer.Typer(name="clasicheck", help="Laptop deal appraiser for classified listings.")
 
     @cli.command()  # type: ignore[misc]
-    def ingest(fixture_path: Path) -> None:
-        """Ingest listings from a JSON fixture file into the vector store."""
-        if not fixture_path.exists():
-            console.print(f"[red]File not found: {fixture_path}[/red]")
-            raise typer.Exit(code=1)
+    def ingest(
+        fixture_path: Path | None = typer.Argument(default=None, help="JSON fixture file path"),  # noqa: B008
+        url: str | None = typer.Option(None, "--url", help="ikman.lk category URL to scrape"),
+        cache_dir: Path = typer.Option(  # noqa: B008
+            Path("scrape_cache"), "--cache-dir", help="Raw scrape cache directory"
+        ),
+    ) -> None:
+        """Ingest listings from a JSON fixture file or a live ikman.lk category URL."""
         pipeline = IngestionPipeline(llm=llm, embeddings=embeddings, repository=repository)
-        result = pipeline.ingest_file(fixture_path)
+        if url:
+            from clasicheck.adapters.scraping.ikman import IkmanScraper
+
+            scraper = IkmanScraper(url, cache_dir=cache_dir)
+            result = pipeline.ingest(scraper)
+        elif fixture_path is not None:
+            if not fixture_path.exists():
+                console.print(f"[red]File not found: {fixture_path}[/red]")
+                raise typer.Exit(code=1)
+            result = pipeline.ingest_file(fixture_path)
+        else:
+            console.print("[red]Provide a fixture file path or --url[/red]")
+            raise typer.Exit(code=1)
         console.print(
             f"[green]Ingested:[/green] {result.ingested}  [yellow]Skipped:[/yellow] {result.skipped}"
         )
@@ -82,6 +97,8 @@ def create_cli(
             llm=llm,
             embeddings=embeddings,
             repository=repository,
+            top_k=settings.retrieval_top_k,
+            min_comparables=settings.retrieval_min_comparables,
         )
         verdict = state.get("verdict", "unknown")
         rendered = state.get("rendered_text", "(no output)")

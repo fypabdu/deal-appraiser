@@ -68,7 +68,7 @@ def build_graph(
     def _route_verdict(state: AppraisalState) -> str:
         return next_after_verdict(state, max_attempts=max_verdict_attempts)
 
-    graph: StateGraph = StateGraph(AppraisalState)
+    graph: StateGraph[AppraisalState] = StateGraph(AppraisalState)
     graph.add_node("parse_target", _parse)
     graph.add_node("retrieve", _retrieve)
     graph.add_node("verdict", _verdict)
