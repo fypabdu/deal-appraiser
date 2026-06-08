@@ -9,6 +9,7 @@ from clasicheck.adapters.factory import build_providers
 from clasicheck.adapters.storage.chroma import ChromaListingRepository
 from clasicheck.config import Settings
 from clasicheck.interfaces.api.routes.appraise import make_appraise_router
+from clasicheck.interfaces.api.routes.ingest import make_ingest_router
 from clasicheck.ports.embeddings import EmbeddingProvider
 from clasicheck.ports.llm import LLMProvider
 from clasicheck.ports.repository import ListingRepository
@@ -70,6 +71,8 @@ def create_app(
         return {"status": "ok", "version": _VERSION}
 
     appraise_router = make_appraise_router(llm=llm, embeddings=embeddings, repository=repository)
+    ingest_router = make_ingest_router(llm=llm, embeddings=embeddings, repository=repository)
     app.include_router(appraise_router)
+    app.include_router(ingest_router)
 
     return app
