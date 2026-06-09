@@ -70,7 +70,7 @@ def _price_note(target_price: float, median: float, low_band: float, high_band: 
 def _value_additions(target: LaptopSpec) -> str:
     lines: list[str] = []
     if target.windows_included:
-        lines.append("  + Windows OS included (approx. LKR 15,000 retail value)")
+        lines.append("  + Windows OS included")
     if target.warranty_months:
         lines.append(f"  + {target.warranty_months} months warranty remaining")
     return ("\n".join(lines) + "\n") if lines else ""
