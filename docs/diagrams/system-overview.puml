@@ -1,0 +1,68 @@
+@startuml system-overview
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam componentStyle rectangle
+skinparam defaultFontSize 13
+
+title Deal Appraiser -- System Overview
+
+actor User
+
+package "Interfaces" {
+  component [Web Dashboard\n(Jinja2 + JS)] as Web
+  component [REST API\n(FastAPI)] as API
+  component [CLI\n(Typer)] as CLI
+}
+
+package "Application" {
+  component [Appraisal Graph\n(LangGraph)] as Graph
+  component [Ingestion Pipeline\n(parallel extract+embed)] as Ingest
+  component [Retrieval Service\n(filter + rank)] as Retrieval
+  component [Extraction Service\n(LLM + Pydantic)] as Extract
+}
+
+package "Domain" {
+  component [Taxonomy\n(CPU/GPU normalization)] as Taxonomy
+  component [Statistics\n(median, IQR band)] as Stats
+  component [Rendering\n(pure Python text)] as Render
+  component [Faithfulness\nGuardrail] as Guard
+}
+
+package "Adapters" {
+  component [OpenAI\ngpt-4o-mini] as OpenAI
+  component [Ollama\nnomic-embed-text] as Ollama
+  component [ChromaDB\n(vector store)] as Chroma
+  component [ikman.lk\nScraper] as Scraper
+}
+
+database "ChromaDB\n(local disk)" as DB
+cloud "ikman.lk" as Ikman
+cloud "OpenAI API" as OpenAICloud
+
+User --> Web : paste URL / submit
+Web --> API : POST /appraise
+CLI --> Ingest : ingest --url ...
+
+API --> Graph : run_appraisal()
+Graph --> Extract
+Graph --> Retrieval
+Graph --> Stats
+Graph --> Render
+Graph --> Guard
+
+Extract --> OpenAI
+OpenAI --> OpenAICloud
+Retrieval --> Ollama
+Retrieval --> Chroma
+Chroma --> DB
+
+Ingest --> Extract
+Ingest --> Ollama
+Ingest --> Chroma
+Ingest --> Scraper
+Scraper --> Ikman
+
+Extract --> Taxonomy
+Render --> Stats
+
+@enduml

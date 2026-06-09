@@ -1,0 +1,79 @@
+@startuml layers
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontSize 13
+skinparam packageStyle rectangle
+
+title Hexagonal Architecture -- Dependency Direction
+
+package "Interfaces  (inward-facing)" #E8F4FD {
+  [FastAPI routes]
+  [CLI (Typer)]
+  [Web dashboard]
+}
+
+package "Adapters  (outward-facing)" #FDF6E8 {
+  [OpenAILLMAdapter]
+  [OllamaLLMAdapter]
+  [GeminiLLMAdapter]
+  [OllamaEmbeddingAdapter]
+  [ChromaListingRepository]
+  [IkmanScraper]
+}
+
+package "Ports  (Protocols)" #E8FDE8 {
+  interface LLMProvider
+  interface EmbeddingProvider
+  interface ListingRepository
+  interface Scraper
+}
+
+package "Application" #FDE8E8 {
+  [ExtractionService]
+  [IngestionPipeline]
+  [RetrievalService]
+  [LangGraph nodes]
+}
+
+package "Domain  (no dependencies)" #F0E8FD {
+  [Models]
+  [Taxonomy]
+  [Statistics]
+  [Rendering]
+  [Faithfulness guardrail]
+}
+
+[FastAPI routes] --> [ExtractionService]
+[FastAPI routes] --> [IngestionPipeline]
+[FastAPI routes] --> [LangGraph nodes]
+[CLI (Typer)] --> [IngestionPipeline]
+
+[ExtractionService] --> LLMProvider
+[IngestionPipeline] --> LLMProvider
+[IngestionPipeline] --> EmbeddingProvider
+[IngestionPipeline] --> ListingRepository
+[IngestionPipeline] --> Scraper
+[RetrievalService] --> EmbeddingProvider
+[RetrievalService] --> ListingRepository
+
+LLMProvider <|.. [OpenAILLMAdapter]
+LLMProvider <|.. [OllamaLLMAdapter]
+LLMProvider <|.. [GeminiLLMAdapter]
+EmbeddingProvider <|.. [OllamaEmbeddingAdapter]
+ListingRepository <|.. [ChromaListingRepository]
+Scraper <|.. [IkmanScraper]
+
+[ExtractionService] --> [Taxonomy]
+[ExtractionService] --> [Models]
+[RetrievalService] --> [Models]
+[LangGraph nodes] --> [Statistics]
+[LangGraph nodes] --> [Rendering]
+[LangGraph nodes] --> [Faithfulness guardrail]
+
+note bottom of [Domain  (no dependencies)]
+  No imports from adapters,
+  ports, or interfaces.
+  Fully testable in isolation.
+end note
+
+@enduml

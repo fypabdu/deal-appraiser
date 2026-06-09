@@ -1,0 +1,71 @@
+@startuml ingestion-sequence
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontSize 13
+
+title Ingestion Pipeline -- Sequence
+
+participant "CLI / API" as CLI
+participant "IngestionPipeline" as Pipeline
+participant "IkmanScraper" as Scraper
+participant "ThreadPoolExecutor\n(workers=4)" as Pool
+participant "ExtractionService" as Extract
+participant "OllamaEmbeddings" as Embed
+participant "ChromaDB" as Chroma
+database "scrape_cache/" as Cache
+database "chroma_data/" as DB
+
+CLI -> Pipeline : ingest(scraper, workers=4)
+activate Pipeline
+
+Pipeline -> Pool : create pool
+
+loop for each SERP page
+  Pipeline -> Scraper : next batch from scrape()
+  activate Scraper
+
+  Scraper -> Cache : check page_N.json
+  alt cache miss
+    Scraper -> "ikman.lk" : GET /en/ads/...?page=N
+    Scraper -> Cache : write page_N.json
+  end
+
+  loop for each ad slug on page
+    Scraper -> Cache : check ads/slug.json
+    alt cache miss
+      Scraper -> "ikman.lk" : GET /en/ad/slug\n(delay: 3s + jitter)
+      Scraper -> Cache : write ads/slug.json
+    end
+    Scraper -> Pipeline : yield RawListing
+    deactivate Scraper
+
+    Pipeline -> Pool : submit _process_one(listing_id, raw)
+  end
+end
+
+note over Pool
+  Up to 4 workers process
+  concurrently while scraper
+  continues fetching
+end note
+
+par parallel workers
+  Pool -> Extract : extract(title, description, price, url)
+  activate Extract
+  Extract -> "OpenAI API" : complete(prompt, schema=_ExtractSchema)\n[function calling]
+  Extract -> "Taxonomy" : normalize_spec(brand, cpu, gpu, ...)
+  Extract --> Pool : LaptopSpec
+  deactivate Extract
+
+  Pool -> Embed : embed(spec.model_dump_json())
+  Embed -> "Ollama" : POST /api/embeddings
+  Embed --> Pool : list[float]
+
+  Pool -> Chroma : upsert(listing_id, spec, embedding)\n[serialized with lock]
+  Chroma -> DB : write vector + metadata
+end
+
+Pipeline -> CLI : IngestionResult(ingested=N, skipped=M)
+deactivate Pipeline
+
+@enduml

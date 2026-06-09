@@ -1,0 +1,52 @@
+@startuml appraisal-graph
+!theme plain
+skinparam backgroundColor #FAFAFA
+skinparam defaultFontSize 13
+skinparam stateBackgroundColor #EEF4FF
+skinparam stateArrowFontSize 11
+
+title Appraisal Graph (LangGraph StateGraph)
+
+[*] --> parse_target : POST /appraise\n{title, description, price, url}
+
+state parse_target : Extract LaptopSpec from\nraw listing text via LLM\n(function calling)
+
+state retrieve : Query ChromaDB:\n1. Filter: gpu_tier + condition\n   (cpu_tier fallback for integrated GPU)\n2. Rank: cosine similarity\n3. Exclude: self (same source_url)\n4. Compute: median, IQR, fair band
+
+state verdict : LLM judges the listing:\n- Compare price to fair band\n- Consider spec differences vs comparables\n- Weight value additions (Windows, warranty)\n- Returns: verdict + reason + recommended_price
+
+state render : Build human-readable text\nfrom computed values only\n(pure Python, no LLM)
+
+state faithfulness_check <<choice>>
+state enough_comparables <<choice>>
+
+parse_target --> retrieve
+
+retrieve --> enough_comparables
+
+enough_comparables --> verdict : >= min_comparables (3)
+enough_comparables --> retrieve : < min_comparables\nAND attempts < max\n[relaxed=True: drop filters]
+enough_comparables --> [*] : < min_comparables\nAND attempts exhausted\n[verdict=insufficient_data]
+
+verdict --> render
+
+render --> faithfulness_check
+
+faithfulness_check --> [*] : all figures grounded\nin computed data
+faithfulness_check --> verdict : unsupported number found\nAND attempts < max\n[error appended to prompt]
+faithfulness_check --> [*] : unsupported number found\nAND attempts exhausted
+
+note right of retrieve
+  AppraisalState carries:
+  - target_spec: LaptopSpec
+  - comparables: list[Comparable]
+  - stats: MarketStats
+  - verdict: Verdict | None
+  - verdict_reason: str
+  - recommended_price: float | None
+  - rendered_text: str
+  - retrieval_attempts: int
+  - verdict_attempts: int
+end note
+
+@enduml
