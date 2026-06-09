@@ -71,9 +71,14 @@ def create_cli(
         cutoff_year: int = typer.Option(
             2020, "--cutoff-year", help="Ignore ads posted before this year (0 = no cutoff)"
         ),
+        workers: int = typer.Option(
+            4, "--workers", help="Parallel workers for extract+embed (default 4)"
+        ),
     ) -> None:
         """Ingest listings from a JSON fixture file or a live ikman.lk category URL."""
-        pipeline = IngestionPipeline(llm=llm, embeddings=embeddings, repository=repository)
+        pipeline = IngestionPipeline(
+            llm=llm, embeddings=embeddings, repository=repository, workers=workers
+        )
         if url:
             from clasicheck.adapters.scraping.ikman import IkmanScraper
 
