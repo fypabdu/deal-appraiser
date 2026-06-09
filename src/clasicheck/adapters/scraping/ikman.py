@@ -177,7 +177,12 @@ class IkmanScraper:
 
         url = f"{_BASE}/en/ad/{slug}"
         time.sleep(self._delay_s)
-        html = self._get(url)
+        try:
+            html = self._get(url)
+        except httpx.HTTPError as exc:
+            # Skip ads that are persistently unreachable after retries.
+            log.warning("ikman.ad.fetch_failed", slug=slug, error=str(exc))
+            return None
         try:
             data = _parse_init_data(html)
         except ValueError:
@@ -209,14 +214,34 @@ class IkmanScraper:
             source_url=f"{_BASE}/en/ad/{slug}",
         )
 
-    def _get(self, url: str) -> str:
-        try:
-            response = self._client.get(url)
-            response.raise_for_status()
-            return response.text  # type: ignore[no-any-return]
-        except httpx.HTTPError as exc:
-            log.error("ikman.http_error", url=url, error=str(exc))
-            raise
+    def _get(self, url: str, *, retries: int = 3, backoff_s: float = 5.0) -> str:
+        """Fetch URL with retry on transient server errors (5xx, network)."""
+        last_exc: httpx.HTTPError | None = None
+        for attempt in range(1, retries + 1):
+            try:
+                response = self._client.get(url)
+                response.raise_for_status()
+                return response.text  # type: ignore[no-any-return]
+            except httpx.HTTPStatusError as exc:
+                # 5xx are transient; 4xx are permanent -- no point retrying.
+                if exc.response.status_code < 500:
+                    log.error("ikman.http_error", url=url, error=str(exc))
+                    raise
+                last_exc = exc
+                log.warning(
+                    "ikman.http_retry",
+                    url=url,
+                    status=exc.response.status_code,
+                    attempt=attempt,
+                    retries=retries,
+                )
+                time.sleep(backoff_s * attempt)
+            except httpx.HTTPError as exc:
+                last_exc = exc
+                log.warning("ikman.http_retry", url=url, error=str(exc), attempt=attempt)
+                time.sleep(backoff_s * attempt)
+        log.error("ikman.http_error", url=url, error=str(last_exc), attempts=retries)
+        raise last_exc  # type: ignore[misc]
 
     def _cursor_file(self) -> Path:
         return self._cache_dir / "cursor.json"
