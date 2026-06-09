@@ -6,40 +6,87 @@
   <title>ClasiCheck - Laptop Deal Appraiser</title>
   <script src="https://cdn.plot.ly/plotly-2.32.0.min.js" charset="utf-8"></script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
-    h1 { color: #1a1a2e; }
-    form { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1.5rem; }
-    input, textarea { padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
-    button { padding: 0.6rem 1.2rem; background: #16213e; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 1rem; }
-    button:hover { background: #0f3460; }
-    #result { margin-top: 2rem; padding: 1rem; background: #f8f9fa; border-radius: 4px; white-space: pre-wrap; display: none; }
-    .verdict-great_deal { color: #2e7d32; font-weight: bold; }
-    .verdict-fair { color: #1565c0; font-weight: bold; }
-    .verdict-overpriced { color: #c62828; font-weight: bold; }
-    .verdict-insufficient_data { color: #6d4c41; font-weight: bold; }
-    #error { color: #c62828; margin-top: 1rem; display: none; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1a1a2e; }
+    h1 { color: #1a1a2e; margin-bottom: 0.25rem; }
+    .subtitle { color: #555; margin-top: 0; margin-bottom: 1.5rem; }
+
+    /* URL lookup row */
+    .url-row { display: flex; gap: 0.5rem; align-items: stretch; }
+    .url-row input { flex: 1; }
+    .url-row button { white-space: nowrap; }
+
+    .divider { display: flex; align-items: center; gap: 0.75rem; margin: 1.25rem 0 1rem; color: #888; font-size: 0.85rem; }
+    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #ddd; }
+
+    form { display: flex; flex-direction: column; gap: 0.75rem; }
+    label { font-size: 0.85rem; font-weight: 600; color: #444; margin-bottom: 0.15rem; display: block; }
+    input, textarea { width: 100%; padding: 0.5rem 0.6rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; font-family: inherit; }
+    input:focus, textarea:focus { outline: 2px solid #0f3460; border-color: transparent; }
+    input.prefilled { border-color: #81c784; background: #f1f8e9; }
+
+    .btn-primary { padding: 0.65rem 1.4rem; background: #16213e; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 1rem; font-weight: 600; }
+    .btn-primary:hover { background: #0f3460; }
+    .btn-secondary { padding: 0.5rem 1rem; background: white; color: #16213e; border: 1.5px solid #16213e; border-radius: 4px; cursor: pointer; font-size: 0.95rem; font-weight: 600; }
+    .btn-secondary:hover { background: #f0f4ff; }
+    .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #lookup-status { font-size: 0.85rem; color: #555; min-height: 1.2em; margin-top: 0.25rem; }
+    #lookup-status.ok { color: #2e7d32; }
+    #lookup-status.err { color: #c62828; }
+    #lookup-status.loading { color: #888; }
+
+    #error { color: #c62828; margin-top: 1rem; padding: 0.75rem; background: #ffebee; border-radius: 4px; display: none; }
+    #result { margin-top: 2rem; padding: 1rem 1.25rem; background: #f8f9fa; border-radius: 4px; white-space: pre-wrap; display: none; font-size: 1rem; line-height: 1.6; }
+    .verdict-great_deal { color: #2e7d32; }
+    .verdict-fair { color: #1565c0; }
+    .verdict-overpriced { color: #c62828; }
+    .verdict-insufficient_data { color: #6d4c41; }
+
     #thin-market-banner { margin-top: 2rem; padding: 1.25rem 1.5rem; background: #fff8e1; border-left: 4px solid #f9a825; border-radius: 4px; display: none; }
     #thin-market-banner h3 { margin: 0 0 0.5rem; color: #6d4c41; }
     #thin-market-banner p { margin: 0.25rem 0; color: #4e342e; }
     #thin-market-banner code { background: #efebe9; padding: 0.1rem 0.3rem; border-radius: 2px; font-family: monospace; }
+
     #charts { margin-top: 2rem; display: none; }
     #chart-dist, #chart-box { margin-bottom: 1.5rem; }
   </style>
 </head>
 <body>
   <h1>ClasiCheck</h1>
-  <p>Appraise a second-hand laptop listing from ikman.lk</p>
+  <p class="subtitle">Appraise a second-hand laptop listing from ikman.lk</p>
 
+  <!-- Mode 1: paste an ikman URL and let the app fill in the details -->
+  <div>
+    <label for="url-lookup">ikman.lk listing URL</label>
+    <div class="url-row">
+      <input type="url" id="url-lookup" placeholder="https://ikman.lk/en/ad/..." />
+      <button type="button" id="lookup-btn" class="btn-secondary">Lookup</button>
+    </div>
+    <div id="lookup-status"></div>
+  </div>
+
+  <div class="divider">or fill in manually</div>
+
+  <!-- Mode 2: manual entry (also shows pre-filled data after a lookup) -->
   <form id="appraise-form">
-    <input type="text" id="title" placeholder="Listing title" required />
-    <textarea id="description" placeholder="Listing description" rows="4" required></textarea>
-    <input type="number" id="price" placeholder="Price (LKR)" min="1" required />
-    <input type="url" id="url" placeholder="Source URL" required />
-    <button type="submit">Appraise</button>
+    <div>
+      <label for="title">Title</label>
+      <input type="text" id="title" placeholder="Listing title" />
+    </div>
+    <div>
+      <label for="description">Description</label>
+      <textarea id="description" placeholder="Listing description" rows="4"></textarea>
+    </div>
+    <div>
+      <label for="price">Price (LKR)</label>
+      <input type="number" id="price" placeholder="e.g. 125000" min="1" />
+    </div>
+    <button type="submit" class="btn-primary">Appraise</button>
   </form>
 
   <div id="error"></div>
-  <div id="thin-market-banner" style="display:none">
+  <div id="thin-market-banner">
     <h3>Not enough data</h3>
     <p>The vector store does not have enough comparable listings to appraise this item.</p>
     <p>Ingest some listings first:</p>

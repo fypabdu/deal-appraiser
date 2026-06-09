@@ -6,9 +6,19 @@ from clasicheck.domain.models import Verdict
 
 
 class AppraiseRequest(BaseModel):
+    source_url: str
+    # When these three are omitted the appraise route fetches them from the
+    # source_url automatically (ikman.lk only). Provide them to skip the fetch
+    # or to appraise a listing that is not on ikman.
+    title: str | None = None
+    description: str | None = None
+    price_lkr: float | None = Field(default=None, gt=0)
+
+
+class FetchAdResponse(BaseModel):
     title: str
     description: str
-    price_lkr: float = Field(gt=0)
+    price_lkr: float
     source_url: str
 
 

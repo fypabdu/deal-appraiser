@@ -7,7 +7,12 @@ import httpx
 import pytest
 import respx
 
-from clasicheck.adapters.scraping.ikman import IkmanScraper, _parse_init_data, oid_to_date
+from clasicheck.adapters.scraping.ikman import (
+    IkmanScraper,
+    _parse_init_data,
+    fetch_single_ad,
+    oid_to_date,
+)
 from clasicheck.domain.models import RawListing
 from clasicheck.ports.scraper import Scraper
 
@@ -122,6 +127,32 @@ def test_scraper_yields_raw_listing_type(tmp_path: Path) -> None:
 _NO_PAGE_URL = (
     "https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&subcategory=laptops"
 )
+
+
+@pytest.mark.unit
+@respx.mock
+def test_fetch_single_ad_returns_raw_listing() -> None:
+    respx.get(AD_URL).mock(return_value=httpx.Response(200, text=AD_HTML))
+    listing = fetch_single_ad(AD_URL)
+    assert listing is not None
+    assert listing.title == "Dell i5 8th Gen Laptop"
+    assert listing.price_lkr == 75900.0
+    assert listing.source_url == AD_URL
+
+
+@pytest.mark.unit
+@respx.mock
+def test_fetch_single_ad_returns_none_on_invalid_url() -> None:
+    listing = fetch_single_ad("https://example.com/not-an-ikman-ad")
+    assert listing is None
+
+
+@pytest.mark.unit
+@respx.mock
+def test_fetch_single_ad_returns_none_on_http_error() -> None:
+    respx.get(AD_URL).mock(return_value=httpx.Response(404))
+    listing = fetch_single_ad(AD_URL)
+    assert listing is None
 
 
 @pytest.mark.unit

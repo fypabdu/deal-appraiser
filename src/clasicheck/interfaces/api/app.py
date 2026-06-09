@@ -12,6 +12,7 @@ from clasicheck.adapters.factory import build_providers
 from clasicheck.adapters.storage.chroma import ChromaListingRepository
 from clasicheck.config import Settings
 from clasicheck.interfaces.api.routes.appraise import make_appraise_router
+from clasicheck.interfaces.api.routes.fetch_ad import make_fetch_ad_router
 from clasicheck.interfaces.api.routes.ingest import make_ingest_router
 from clasicheck.logging import configure_logging
 from clasicheck.observability import configure_tracing
@@ -108,6 +109,7 @@ def create_app(
     )
     app.include_router(appraise_router)
     app.include_router(ingest_router)
+    app.include_router(make_fetch_ad_router())
 
     return app
 

@@ -51,6 +51,50 @@ def _price_to_float(price_str: str) -> float | None:
         return None
 
 
+def fetch_single_ad(url: str, *, client: httpx.Client | None = None) -> RawListing | None:
+    """Fetch one ikman.lk ad by its full URL and return a RawListing.
+
+    Creates a short-lived httpx client if none is provided. Returns None when
+    the URL is not a recognised ikman ad, the fetch fails, or the ad is
+    missing required fields.
+    """
+    match = re.search(r"/en/ad/([^/?#]+)", url)
+    if not match:
+        log.warning("ikman.fetch_single.invalid_url", url=url)
+        return None
+    slug = match.group(1)
+    own_client = client is None
+    _client = client or httpx.Client(headers={"User-Agent": _UA}, follow_redirects=True, timeout=30)
+    try:
+        html = _client.get(f"{_BASE}/en/ad/{slug}").raise_for_status().text
+        data = _parse_init_data(html)
+    except (httpx.HTTPError, ValueError) as exc:
+        log.warning("ikman.fetch_single.failed", slug=slug, error=str(exc))
+        return None
+    finally:
+        if own_client:
+            _client.close()
+
+    ad_block = data.get("adDetail", {})
+    if ad_block.get("type") != "Success":
+        log.warning("ikman.fetch_single.not_found", slug=slug)
+        return None
+    ad: dict[str, Any] = ad_block["data"]["ad"]
+    title = ad.get("title", "")
+    description = ad.get("description", "")
+    money = ad.get("money") or {}
+    price_lkr = _price_to_float(money.get("amount", ""))
+    if not price_lkr or not title:
+        log.warning("ikman.fetch_single.incomplete", slug=slug)
+        return None
+    return RawListing(
+        title=title,
+        description=description,
+        price_lkr=price_lkr,
+        source_url=f"{_BASE}/en/ad/{slug}",
+    )
+
+
 class IkmanScraper:
     """Scrape laptop listings from ikman.lk with caching and incremental updates.
 

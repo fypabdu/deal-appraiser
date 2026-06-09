@@ -1,9 +1,11 @@
 """Unit tests for the appraise API endpoint."""
 
+from unittest.mock import patch
+
 import pytest
 from fastapi.testclient import TestClient
 
-from clasicheck.domain.models import Verdict
+from clasicheck.domain.models import RawListing, Verdict
 from clasicheck.domain.taxonomy import normalize_spec
 from clasicheck.interfaces.api.app import create_app
 from tests.fakes import FakeEmbeddingProvider, FakeListingRepository, FakeLLMProvider
@@ -59,9 +61,53 @@ def test_appraise_returns_full_payload() -> None:
 
 
 @pytest.mark.unit
-def test_appraise_bad_input_returns_422() -> None:
+def test_appraise_missing_source_url_returns_422() -> None:
+    # source_url is the only required field; everything else is optional.
     with _client() as client:
-        response = client.post("/appraise", json={"title": "missing required fields"})
+        response = client.post(
+            "/appraise",
+            json={"title": "t", "description": "d", "price_lkr": 100000},
+        )
+    assert response.status_code == 422
+
+
+@pytest.mark.unit
+def test_appraise_url_only_auto_fetches_and_returns_result() -> None:
+    # When title/description/price are absent, the endpoint fetches from the URL.
+    fake_listing = RawListing(
+        title="Dell XPS 15 i7",
+        description="used good condition",
+        price_lkr=148000.0,
+        source_url="https://ikman.lk/en/ad/dell-xps",
+    )
+    with (
+        _client() as client,
+        patch(
+            "clasicheck.interfaces.api.routes.appraise.fetch_single_ad",
+            return_value=fake_listing,
+        ),
+    ):
+        response = client.post(
+            "/appraise",
+            json={"source_url": "https://ikman.lk/en/ad/dell-xps"},
+        )
+    assert response.status_code == 200
+    assert response.json()["verdict"] in [v.value for v in Verdict]
+
+
+@pytest.mark.unit
+def test_appraise_url_only_returns_422_when_fetch_fails() -> None:
+    with (
+        _client() as client,
+        patch(
+            "clasicheck.interfaces.api.routes.appraise.fetch_single_ad",
+            return_value=None,
+        ),
+    ):
+        response = client.post(
+            "/appraise",
+            json={"source_url": "https://ikman.lk/en/ad/gone"},
+        )
     assert response.status_code == 422
 
 

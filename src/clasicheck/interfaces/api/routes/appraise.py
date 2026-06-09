@@ -1,8 +1,9 @@
 """Appraise endpoint: run the appraisal graph over a single listing."""
 
 import structlog
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
+from clasicheck.adapters.scraping.ikman import fetch_single_ad
 from clasicheck.domain.models import Verdict
 from clasicheck.graph.builder import run_appraisal
 from clasicheck.interfaces.api.schemas import (
@@ -32,11 +33,32 @@ def make_appraise_router(
 
     @router.post("/appraise", response_model=AppraiseResponse)  # type: ignore[misc]
     async def appraise(req: AppraiseRequest) -> AppraiseResponse:
-        log.info("api.appraise", url=req.source_url, price=req.price_lkr)
+        title = req.title
+        description = req.description
+        price_lkr = req.price_lkr
+
+        # If any required field is absent, try to fill from the source URL.
+        if title is None or description is None or price_lkr is None:
+            log.info("api.appraise.fetching_ad", url=req.source_url)
+            listing = fetch_single_ad(req.source_url)
+            if listing is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        "title, description, and price_lkr were not provided and "
+                        "could not be fetched from the URL. Supply the fields manually "
+                        "or use a valid ikman.lk ad URL."
+                    ),
+                )
+            title = title or listing.title
+            description = description or listing.description
+            price_lkr = price_lkr or listing.price_lkr
+
+        log.info("api.appraise", url=req.source_url, price=price_lkr)
         state = run_appraisal(
-            title=req.title,
-            description=req.description,
-            price_lkr=req.price_lkr,
+            title=title,
+            description=description,
+            price_lkr=price_lkr,
             source_url=req.source_url,
             llm=llm,
             embeddings=embeddings,
@@ -64,7 +86,7 @@ def make_appraise_router(
             return AppraiseResponse(
                 verdict=Verdict.INSUFFICIENT_DATA,
                 rendered_text="Not enough comparable listings in the store to appraise this item. Run ingestion first.",
-                recommended_price=req.price_lkr,
+                recommended_price=price_lkr,
                 stats=empty_stats,
                 comparables=[],
             )
@@ -95,7 +117,7 @@ def make_appraise_router(
             stats=stats_out,
             comparables=comparables_out,
         )
-        chart_data = build_chart_data(appraise_response, target_price=req.price_lkr)
+        chart_data = build_chart_data(appraise_response, target_price=price_lkr)
         appraise_response.chart_data = chart_data
         return appraise_response
 
