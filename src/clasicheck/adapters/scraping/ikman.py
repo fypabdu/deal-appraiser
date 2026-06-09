@@ -1,6 +1,7 @@
 """ikman.lk scraper: paginate the laptops SERP, fetch detail pages, cache raw JSON."""
 
 import json
+import random
 import re
 import time
 from collections.abc import Iterator
@@ -64,7 +65,7 @@ def fetch_single_ad(url: str, *, client: httpx.Client | None = None) -> RawListi
         return None
     slug = match.group(1)
     own_client = client is None
-    _client = client or httpx.Client(headers={"User-Agent": _UA}, follow_redirects=True, timeout=30)
+    _client = client or httpx.Client(headers={"User-Agent": _UA}, follow_redirects=True, timeout=60)
     try:
         html = _client.get(f"{_BASE}/en/ad/{slug}").raise_for_status().text
         data = _parse_init_data(html)
@@ -113,7 +114,8 @@ class IkmanScraper:
         cache_dir: Path,
         cutoff_year: int = 2020,
         max_pages: int = 400,
-        delay_s: float = 1.5,
+        delay_s: float = 3.0,
+        delay_jitter_s: float = 1.0,
         client: httpx.Client | None = None,
     ) -> None:
         self._category_url = category_url
@@ -121,8 +123,9 @@ class IkmanScraper:
         self._cutoff_year = cutoff_year
         self._max_pages = max_pages
         self._delay_s = delay_s
+        self._delay_jitter_s = delay_jitter_s
         self._client = client or httpx.Client(
-            headers={"User-Agent": _UA}, follow_redirects=True, timeout=30
+            headers={"User-Agent": _UA}, follow_redirects=True, timeout=60
         )
         (cache_dir / "serp").mkdir(parents=True, exist_ok=True)
         (cache_dir / "ads").mkdir(parents=True, exist_ok=True)
@@ -221,7 +224,8 @@ class IkmanScraper:
             return cached
 
         url = f"{_BASE}/en/ad/{slug}"
-        time.sleep(self._delay_s)
+        jitter = random.uniform(0, self._delay_jitter_s)
+        time.sleep(self._delay_s + jitter)
         try:
             html = self._get(url)
         except httpx.HTTPError as exc:
@@ -262,8 +266,12 @@ class IkmanScraper:
             listed_at=listed_at,
         )
 
-    def _get(self, url: str, *, retries: int = 3, backoff_s: float = 5.0) -> str:
-        """Fetch URL with retry on transient server errors (5xx, network)."""
+    def _get(self, url: str, *, retries: int = 4, backoff_base_s: float = 8.0) -> str:
+        """Fetch URL with exponential-backoff retry on transient errors (5xx, network).
+
+        Wait formula: backoff_base_s * 2^(attempt-1) + uniform jitter [0, 5s].
+        Attempts 1-4 => ~8s, ~16s, ~32s, ~64s before giving up.
+        """
         last_exc: httpx.HTTPError | None = None
         for attempt in range(1, retries + 1):
             try:
@@ -283,11 +291,13 @@ class IkmanScraper:
                     attempt=attempt,
                     retries=retries,
                 )
-                time.sleep(backoff_s * attempt)
             except httpx.HTTPError as exc:
                 last_exc = exc
                 log.warning("ikman.http_retry", url=url, error=str(exc), attempt=attempt)
-                time.sleep(backoff_s * attempt)
+            if attempt < retries:
+                wait = backoff_base_s * (2 ** (attempt - 1)) + random.uniform(0, 5)
+                log.info("ikman.http_backoff", url=url, wait_s=round(wait, 1), attempt=attempt)
+                time.sleep(wait)
         log.error("ikman.http_error", url=url, error=str(last_exc), attempts=retries)
         raise last_exc  # type: ignore[misc]
 
