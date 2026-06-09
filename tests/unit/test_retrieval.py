@@ -109,3 +109,24 @@ def test_retrieve_empty_store_returns_empty() -> None:
     result = service.retrieve(target, top_k=10)
     assert result.comparables == []
     assert result.total_searched == 0
+
+
+@pytest.mark.unit
+def test_retrieve_relaxed_ignores_gpu_tier_filter() -> None:
+    # The target has rtx_2050 but only rtx_3060 items are in the store.
+    # Strict retrieval returns nothing; relaxed should return cross-tier results.
+    target = _make_spec(gpu_tier="rtx_2050", source_url="https://ikman.lk/target")
+    repo = _seeded_repo(
+        [
+            ("id-1", _make_spec(gpu_tier="rtx_3060", source_url="https://ikman.lk/1")),
+            ("id-2", _make_spec(gpu_tier="rtx_3060", source_url="https://ikman.lk/2")),
+        ]
+    )
+    embed = FakeEmbeddingProvider()
+    service = RetrievalService(repository=repo, embeddings=embed)
+
+    strict = service.retrieve(target, top_k=10, relaxed=False)
+    assert len(strict.comparables) == 0
+
+    relaxed = service.retrieve(target, top_k=10, relaxed=True)
+    assert len(relaxed.comparables) == 2

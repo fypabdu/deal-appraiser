@@ -23,9 +23,17 @@ def retrieve_and_stats(
         log.error("node.retrieve.no_spec")
         return {**state, "errors": [*state["errors"], "retrieve: target_spec is None"]}
 
-    log.info("node.retrieve.start", gpu_tier=state["target_spec"].gpu_tier)
+    # On retry, drop the GPU-tier filter so embedding similarity alone guides
+    # selection. This handles tiers that exist in the taxonomy but have no
+    # indexed comparables yet (e.g. RTX 2050 before a full re-ingest).
+    relaxed = state["retrieval_attempts"] > 0
+    log.info(
+        "node.retrieve.start",
+        gpu_tier=state["target_spec"].gpu_tier,
+        relaxed=relaxed,
+    )
     service = RetrievalService(repository=repository, embeddings=embeddings)
-    result = service.retrieve(state["target_spec"], top_k=top_k)
+    result = service.retrieve(state["target_spec"], top_k=top_k, relaxed=relaxed)
 
     comparables = result.comparables
     stats = None

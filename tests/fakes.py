@@ -70,7 +70,8 @@ class FakeListingRepository:
 
         results = []
         for lid, (spec, emb) in self._store.items():
-            if spec.gpu_tier != gpu_tier:
+            # Mirror ChromaDB adapter: skip gpu_tier filter when empty or "unknown"
+            if gpu_tier and gpu_tier != "unknown" and spec.gpu_tier != gpu_tier:
                 continue
             if ram_gb is not None and spec.ram_gb != ram_gb:
                 continue
