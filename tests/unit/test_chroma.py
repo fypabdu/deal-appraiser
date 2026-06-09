@@ -140,3 +140,14 @@ def test_query_returns_nonzero_similarity_for_similar_embeddings() -> None:
     repo.upsert("id-1", _make_spec(), stored)
     results = repo.query(embedding=query, gpu_tier="rtx_3060", top_k=5)
     assert results[0].similarity_score > 0.5
+
+
+@pytest.mark.unit
+def test_query_unknown_gpu_tier_returns_results_without_crashing() -> None:
+    # When gpu_tier="unknown" the where filter must be omitted; applying it
+    # matches zero items and ChromaDB Rust throws "Error finding id" when
+    # n_results exceeds the matched count.
+    repo = _make_chroma_repo()
+    repo.upsert("id-1", _make_spec(), [0.5] * 768)
+    results = repo.query(embedding=[0.5] * 768, gpu_tier="unknown", top_k=5)
+    assert len(results) >= 1

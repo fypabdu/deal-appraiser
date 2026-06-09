@@ -81,7 +81,12 @@ class ChromaListingRepository:
         ram_gb: int | None = None,
         storage_gb: int | None = None,
     ) -> list[Comparable]:
-        where: dict[str, Any] = {"gpu_tier": gpu_tier}
+        # Build the metadata filter. Skip gpu_tier when unknown -- an unknown tier
+        # with gpu_tier in the where clause matches nothing, and ChromaDB's Rust
+        # backend throws "Error finding id" when n_results exceeds the matched count.
+        where: dict[str, Any] = {}
+        if gpu_tier and gpu_tier != "unknown":
+            where["gpu_tier"] = gpu_tier
         if ram_gb is not None:
             where["ram_gb"] = ram_gb
         if storage_gb is not None:
@@ -91,12 +96,18 @@ class ChromaListingRepository:
         if total == 0:
             return []
 
-        results = self._col.query(
-            query_embeddings=cast(list[Sequence[float]], [embedding]),
-            n_results=min(top_k, total),
-            where=where,
-            include=["metadatas", "distances"],
-        )
+        try:
+            results = self._col.query(
+                query_embeddings=cast(list[Sequence[float]], [embedding]),
+                n_results=min(top_k, total),
+                where=where if where else None,
+                include=["metadatas", "distances"],
+            )
+        except Exception:
+            # ChromaDB throws when n_results > matching items (e.g. very tight filter).
+            # Return empty rather than crashing the graph.
+            log.warning("chroma.query_failed", gpu_tier=gpu_tier, top_k=top_k)
+            return []
 
         comparables: list[Comparable] = []
         ids = (results.get("ids") or [[]])[0]
