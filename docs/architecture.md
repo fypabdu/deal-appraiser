@@ -20,7 +20,7 @@ The codebase follows **Hexagonal Architecture** (Ports & Adapters). The dependen
          bridging Application <-> Adapters
 ```
 
-See `docs/diagrams/layers.puml` for the full component diagram.
+![Layer diagram](diagrams/layers.png)
 
 ---
 
@@ -68,14 +68,9 @@ Given a target `LaptopSpec`, queries ChromaDB with a metadata pre-filter (GPU ti
 
 ## Graph layer (LangGraph)
 
-The appraisal workflow is a **state machine** compiled by LangGraph. See `docs/diagrams/appraisal-graph.puml`.
+The appraisal workflow is a **state machine** compiled by LangGraph.
 
-```
-parse_target --> retrieve --> [verdict] --> render --> END
-                    ^             |
-                    |             v
-                 (retry)      (retry on guard fail)
-```
+![Appraisal graph](diagrams/appraisal-graph.png)
 
 **Nodes:**
 

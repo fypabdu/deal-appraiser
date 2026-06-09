@@ -2,6 +2,8 @@
 
 A tool that tells you whether a second-hand laptop listing on ikman.lk is a great deal, fairly priced, or overpriced -- backed by real market data and an LLM reasoning over comparable ads.
 
+![System overview](diagrams/system-overview.png)
+
 ## What it does
 
 1. **Scrapes** laptop ads from ikman.lk and builds a searchable market database

@@ -45,6 +45,8 @@ The LLM returns a structured response: `verdict`, `recommended_price`, `verdict_
 
 ---
 
+![Ingestion sequence](diagrams/ingestion-sequence.png)
+
 ## Retrieval (Hybrid RAG)
 
 The comparables search is not pure vector similarity. It uses a two-stage approach:

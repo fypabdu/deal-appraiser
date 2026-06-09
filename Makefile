@@ -1,4 +1,4 @@
-.PHONY: setup test lint format run-api run-cli help
+.PHONY: setup test lint format run-api run-cli docs help
 
 help:
 	@echo "Available targets:"
@@ -8,6 +8,7 @@ help:
 	@echo "  format     Apply ruff formatting"
 	@echo "  run-api    Start the FastAPI app"
 	@echo "  run-cli    Run the CLI (pass ARGS='...')"
+	@echo "  docs       Re-render PlantUML diagrams to PNG"
 
 setup:
 	uv sync --all-groups
@@ -33,3 +34,6 @@ run-api:
 
 run-cli:
 	uv run clasicheck $(ARGS)
+
+docs:
+	java -jar docs/plantuml.jar -tpng docs/diagrams/*.puml
