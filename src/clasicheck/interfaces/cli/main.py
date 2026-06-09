@@ -68,13 +68,16 @@ def create_cli(
         cache_dir: Path = typer.Option(  # noqa: B008
             Path("scrape_cache"), "--cache-dir", help="Raw scrape cache directory"
         ),
+        cutoff_year: int = typer.Option(
+            2020, "--cutoff-year", help="Ignore ads posted before this year (0 = no cutoff)"
+        ),
     ) -> None:
         """Ingest listings from a JSON fixture file or a live ikman.lk category URL."""
         pipeline = IngestionPipeline(llm=llm, embeddings=embeddings, repository=repository)
         if url:
             from clasicheck.adapters.scraping.ikman import IkmanScraper
 
-            scraper = IkmanScraper(url, cache_dir=cache_dir)
+            scraper = IkmanScraper(url, cache_dir=cache_dir, cutoff_year=cutoff_year or 1)
             result = pipeline.ingest(scraper)
         elif fixture_path is not None:
             if not fixture_path.exists():

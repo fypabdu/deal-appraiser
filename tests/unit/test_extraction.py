@@ -9,6 +9,7 @@ from clasicheck.domain.models import LaptopSpec
 
 
 def _valid_spec_dict() -> dict[str, Any]:
+    # Matches _ExtractSchema (no tier fields -- those are derived by normalize_spec)
     return {
         "brand": "Dell",
         "model": "XPS 15",
@@ -20,20 +21,18 @@ def _valid_spec_dict() -> dict[str, Any]:
         "condition": "used",
         "price_lkr": 300000.0,
         "source_url": "https://ikman.lk/1",
-        "cpu_tier": "i7_11th",
-        "gpu_tier": "rtx_3060",
-        "cpu_rank": 14,
-        "gpu_rank": 15,
+        "windows_included": False,
+        "warranty_months": 0,
     }
 
 
 class SuccessfulLLM:
-    """Always returns a valid LaptopSpec dict."""
+    """Always returns a valid spec dict when schema is provided."""
 
     model_name: str = "success-llm"
 
     def complete(self, prompt: str, *, schema: type[Any] | None = None) -> str | dict[str, Any]:
-        if schema is LaptopSpec:
+        if schema is not None:
             return _valid_spec_dict()
         return "ok"
 

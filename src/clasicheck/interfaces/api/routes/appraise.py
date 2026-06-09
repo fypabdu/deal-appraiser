@@ -108,6 +108,11 @@ def make_appraise_router(
                 price_lkr=c.spec.price_lkr,
                 similarity_score=c.similarity_score,
                 source_url=c.spec.source_url,
+                condition=c.spec.condition,
+                listed_at=c.spec.listed_at,
+                ram_gb=c.spec.ram_gb,
+                storage_gb=c.spec.storage_gb,
+                storage_type=c.spec.storage_type,
             )
             for c in state.get("comparables", [])
         ]
@@ -115,6 +120,7 @@ def make_appraise_router(
             verdict=verdict,
             rendered_text=rendered,
             recommended_price=recommended,
+            verdict_reason=state.get("verdict_reason", ""),
             stats=stats_out,
             comparables=comparables_out,
         )

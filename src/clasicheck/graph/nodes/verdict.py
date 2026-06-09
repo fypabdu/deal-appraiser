@@ -9,25 +9,56 @@ from clasicheck.ports.llm import LLMProvider
 log = structlog.get_logger(__name__)
 
 _VERDICT_PROMPT = """\
-You are appraising a second-hand laptop listing in Sri Lanka.
+You are appraising a laptop listing on a second-hand marketplace in Sri Lanka.
 
-Target listing:
+TARGET LISTING:
 {target_json}
 
-Market statistics (LKR):
-  Median: {median}
-  IQ band: {low_band} - {high_band}
-  Min: {min}, Max: {max}
-  Sample size: {sample_size}
+MARKET STATISTICS for comparable listings (LKR):
+  Median:   {median}
+  Fair band: {low_band} - {high_band}
+  Min:      {min}  |  Max: {max}
+  Sample:   {sample_size} listings
 
-Comparables used:
+COMPARABLE LISTINGS DETAIL:
 {comparables_summary}
+
+APPRAISAL RULES:
+1. Compare the target price to the fair band (25th-75th percentile of comparables).
+   - Below low_band = great_deal
+   - Within band = fair
+   - Above high_band = overpriced
+2. Adjust for significant spec differences vs comparables:
+   - More RAM, larger/faster storage, newer GPU => may justify higher price
+   - Older CPU gen, HDD vs SSD, worse GPU => price should be lower
+3. Value additions:
+   - windows_included=true adds ~10,000-20,000 LKR to fair value (Windows license cost)
+   - warranty_months > 0: +3,000-8,000 LKR per year of remaining warranty
+4. Condition matters:
+   - If comparables are mostly used and target is new, higher price is expected
+   - If comparables are mostly new and target is used, expect lower price
+5. Base your verdict on EVIDENCE from the comparable listings. Name specific listings.
 
 Return a JSON object with exactly these fields:
 - verdict: one of "great_deal", "fair", "overpriced", "insufficient_data"
-- recommended_price: a float between {min} and {max} representing a fair price in LKR
-- used_comparable_ids: a list of listing id strings you used as evidence
+- recommended_price: a float -- the fair price you would recommend for this listing (LKR)
+- verdict_reason: 2-4 sentences explaining your verdict with specific evidence (comparable prices, spec differences, value additions)
+- used_comparable_ids: list of listing id strings you relied on most heavily
 """
+
+
+def _comp_summary_line(c) -> str:  # type: ignore[no-untyped-def]
+    spec = c.spec
+    storage = f"{spec.storage_gb}GB {spec.storage_type}" if spec.storage_gb else "?"
+    ram = f"{spec.ram_gb}GB RAM" if spec.ram_gb else "? RAM"
+    listed = f" (listed {spec.listed_at})" if spec.listed_at else ""
+    win = " +Win" if spec.windows_included else ""
+    warr = f" +{spec.warranty_months}mo warr" if spec.warranty_months else ""
+    return (
+        f"  {c.listing_id}: {spec.brand} {spec.model} | {ram} | {storage} | "
+        f"CPU:{spec.cpu_tier} GPU:{spec.gpu_tier} | cond:{spec.condition} | "
+        f"{spec.price_lkr:.0f} LKR{win}{warr}{listed}"
+    )
 
 
 class _VerdictResponse:
@@ -38,6 +69,7 @@ class _VerdictResponse:
     class Model(BaseModel):
         verdict: str
         recommended_price: float
+        verdict_reason: str
         used_comparable_ids: list[str]
 
 
@@ -49,9 +81,8 @@ def verdict_node(state: AppraisalState, *, llm: LLMProvider) -> AppraisalState:
 
     spec = state["target_spec"]
     stats = state["stats"]
-    comparables_summary = "\n".join(
-        f"  {c.listing_id}: {c.spec.brand} {c.spec.model} @ {c.spec.price_lkr:.0f} LKR"
-        for c in state["comparables"]
+    comparables_summary = (
+        "\n".join(_comp_summary_line(c) for c in state["comparables"]) or "  (none)"
     )
     prompt = _VERDICT_PROMPT.format(
         target_json=spec.model_dump_json(indent=2),
@@ -61,7 +92,7 @@ def verdict_node(state: AppraisalState, *, llm: LLMProvider) -> AppraisalState:
         min=stats.min,
         max=stats.max,
         sample_size=stats.sample_size,
-        comparables_summary=comparables_summary or "  (none)",
+        comparables_summary=comparables_summary,
     )
     log.info("node.verdict.start", model=llm.model_name)
 
@@ -70,6 +101,7 @@ def verdict_node(state: AppraisalState, *, llm: LLMProvider) -> AppraisalState:
     class VerdictSchema(BaseModel):
         verdict: str
         recommended_price: float
+        verdict_reason: str
         used_comparable_ids: list[str]
 
     try:
@@ -86,12 +118,14 @@ def verdict_node(state: AppraisalState, *, llm: LLMProvider) -> AppraisalState:
         raw_price = float(raw.get("recommended_price", stats.median))
         # Clamp to observed price range so the LLM cannot invent out-of-range numbers.
         recommended_price = max(stats.min, min(stats.max, raw_price))
+        verdict_reason = str(raw.get("verdict_reason", ""))
 
         log.info("node.verdict.done", verdict=verdict, recommended_price=recommended_price)
         return {
             **state,
             "verdict": verdict,
             "recommended_price": recommended_price,
+            "verdict_reason": verdict_reason,
             "verdict_attempts": state["verdict_attempts"] + 1,
         }
     except (ValueError, KeyError) as exc:

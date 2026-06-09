@@ -71,6 +71,7 @@ class IngestionPipeline:
                     description=raw.description,
                     price_lkr=raw.price_lkr,
                     source_url=raw.source_url,
+                    listed_at=raw.listed_at,
                 )
             except ExtractionError as exc:
                 log.warning("ingestion.skip", listing_id=listing_id, error=str(exc))

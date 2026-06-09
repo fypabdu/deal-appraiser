@@ -57,6 +57,7 @@ def build_graph(
             stats=stats,
             recommended_price=price,
             comparables=state["comparables"],
+            verdict_reason=state.get("verdict_reason", ""),
         )
         return {**state, "rendered_text": text}
 

@@ -24,6 +24,7 @@ class AppraisalState(TypedDict, total=True):
     stats: MarketStats | None
     verdict: Verdict | None
     recommended_price: float | None
+    verdict_reason: str
     rendered_text: str
 
     # --- Control ---
@@ -50,6 +51,7 @@ def initial_state(
         stats=None,
         verdict=None,
         recommended_price=None,
+        verdict_reason="",
         rendered_text="",
         retrieval_attempts=0,
         verdict_attempts=0,

@@ -113,12 +113,28 @@ def test_ingest_category_url_triggers_scraper_path(tmp_path: Path) -> None:
 
     from tests.fixtures.html import AD_HTML, SERP_HTML
 
-    serp_url = "https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&buy_now=0&urgent=0&page=1&enum.item_type=laptop"
-    ad_url = "https://ikman.lk/en/ad/dell-i5-8th-gen-for-sale-colombo"
+    _EMPTY_SERP = (
+        '<html><body><script>window.initialData = {"serp":{"ads":{"type":"Success",'
+        '"data":{"ads":[],"topAds":[],"paginationData":{"total":0,"pageSize":25,'
+        '"activePage":2,"pageButtons":1}}}},'
+        '"adDetail":{"type":"NotAsked"},"translations":{"type":"NotAsked"}};</script></body></html>'
+    )
+    serp_p1 = "https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&buy_now=0&urgent=0&page=1&enum.item_type=laptop"
+    serp_p2 = "https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&buy_now=0&urgent=0&page=2&enum.item_type=laptop"
 
     with respx.mock:
-        respx.get(serp_url).mock(return_value=httpx.Response(200, text=SERP_HTML))
-        respx.get(ad_url).mock(return_value=httpx.Response(200, text=AD_HTML))
+        respx.get(serp_p1).mock(return_value=httpx.Response(200, text=SERP_HTML))
+        # Scraper always tries the next page; return empty to stop pagination.
+        respx.get(serp_p2).mock(return_value=httpx.Response(200, text=_EMPTY_SERP))
+        # Mock all 3 ad detail pages present in the SERP fixture.
+        for slug in (
+            "dell-i5-8th-gen-for-sale-colombo",
+            "hp-pavilion-old-for-sale-kandy",
+            "old-laptop-2021-for-sale-gampaha",
+        ):
+            respx.get(f"https://ikman.lk/en/ad/{slug}").mock(
+                return_value=httpx.Response(200, text=AD_HTML)
+            )
 
         app = create_app(
             llm_override=FakeLLMProvider(),
@@ -129,7 +145,7 @@ def test_ingest_category_url_triggers_scraper_path(tmp_path: Path) -> None:
         with TestClient(app) as client:
             response = client.post(
                 "/ingest",
-                json={"category_url": serp_url},
+                json={"category_url": serp_p1},
             )
     assert response.status_code == 200
     data = response.json()

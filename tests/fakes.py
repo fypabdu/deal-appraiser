@@ -58,6 +58,8 @@ class FakeListingRepository:
         embedding: list[float],
         *,
         gpu_tier: str,
+        cpu_tier: str = "",
+        condition: str = "",
         top_k: int,
         ram_gb: int | None = None,
         storage_gb: int | None = None,
@@ -68,10 +70,18 @@ class FakeListingRepository:
             nb = math.sqrt(sum(x * x for x in b)) or 1.0
             return dot / (na * nb)
 
+        _skip = {"", "unknown"}
         results = []
         for lid, (spec, emb) in self._store.items():
-            # Mirror ChromaDB adapter: skip gpu_tier filter when empty or "unknown"
-            if gpu_tier and gpu_tier != "unknown" and spec.gpu_tier != gpu_tier:
+            # Mirror ChromaDB adapter: skip gpu_tier filter when empty or "unknown";
+            # fall back to cpu_tier filter for integrated-GPU laptops.
+            if gpu_tier not in _skip:
+                if spec.gpu_tier != gpu_tier:
+                    continue
+            elif cpu_tier not in _skip:
+                if spec.cpu_tier != cpu_tier:
+                    continue
+            if condition not in _skip and spec.condition != condition:
                 continue
             if ram_gb is not None and spec.ram_gb != ram_gb:
                 continue

@@ -57,12 +57,20 @@ class ChromaListingRepository:
         )
 
     def upsert(self, listing_id: str, spec: LaptopSpec, embedding: list[float]) -> None:
+        listed_year = 0
+        if spec.listed_at:
+            try:
+                listed_year = int(spec.listed_at[:4])
+            except (ValueError, IndexError):
+                pass
         metadata: dict[str, str | int | float | bool] = {
             "gpu_tier": spec.gpu_tier,
             "cpu_tier": spec.cpu_tier,
+            "condition": spec.condition,
             "ram_gb": spec.ram_gb,
             "storage_gb": spec.storage_gb,
             "price_lkr": spec.price_lkr,
+            "listed_year": listed_year,
             "spec_json": spec.model_dump_json(),
         }
         self._col.upsert(
@@ -77,16 +85,23 @@ class ChromaListingRepository:
         embedding: list[float],
         *,
         gpu_tier: str,
+        cpu_tier: str = "",
+        condition: str = "",
         top_k: int,
         ram_gb: int | None = None,
         storage_gb: int | None = None,
     ) -> list[Comparable]:
-        # Build the metadata filter. Skip gpu_tier when unknown -- an unknown tier
-        # with gpu_tier in the where clause matches nothing, and ChromaDB's Rust
-        # backend throws "Error finding id" when n_results exceeds the matched count.
+        # Build the metadata filter. Skip a tier when unknown/empty -- ChromaDB's
+        # Rust backend throws "Error finding id" when n_results exceeds matched count.
+        _skip = {"", "unknown"}
         where: dict[str, Any] = {}
-        if gpu_tier and gpu_tier != "unknown":
+        if gpu_tier not in _skip:
             where["gpu_tier"] = gpu_tier
+        elif cpu_tier not in _skip:
+            # For integrated-GPU laptops the CPU tier is the primary differentiator.
+            where["cpu_tier"] = cpu_tier
+        if condition not in _skip:
+            where["condition"] = condition
         if ram_gb is not None:
             where["ram_gb"] = ram_gb
         if storage_gb is not None:
@@ -122,7 +137,13 @@ class ChromaListingRepository:
                 Comparable(listing_id=lid, spec=spec, similarity_score=min(1.0, similarity))
             )
 
-        log.debug("chroma.query", gpu_tier=gpu_tier, returned=len(comparables))
+        log.debug(
+            "chroma.query",
+            gpu_tier=gpu_tier,
+            cpu_tier=cpu_tier,
+            condition=condition,
+            returned=len(comparables),
+        )
         return comparables
 
     def count(self) -> int:

@@ -53,6 +53,16 @@ _CPU_RULES: list[tuple[str, str, int]] = [
     (r"ryzen\s*7", "r7_legacy", 13),
     (r"ryzen\s*5", "r5_legacy", 11),
     (r"ryzen\s*3", "r3_legacy", 7),
+    # Intel Core Ultra (Meteor/Arrow Lake, 2023+) -- must precede plain "core N" rules
+    (r"core\s*ultra\s*9", "intel_ultra_9", 19),
+    (r"core\s*ultra\s*7", "intel_ultra_7", 17),
+    (r"core\s*ultra\s*5", "intel_ultra_5", 14),
+    (r"core\s*ultra\s*3", "intel_ultra_3", 11),
+    # Intel Core 5/7/9 (Lunar/Arrow Lake consumer, 2024+)
+    (r"core\s*9", "intel_core_9", 17),
+    (r"core\s*7", "intel_core_7", 15),
+    (r"core\s*5", "intel_core_5", 12),
+    (r"core\s*3", "intel_core_3", 9),
     # Intel Celeron / Pentium (budget)
     (r"celeron", "celeron", 2),
     (r"pentium", "pentium", 3),
@@ -130,6 +140,8 @@ _GPU_RULES: list[tuple[str, str, int]] = [
     (r"uhd\s*7", "intel_uhd_700", 4),
     (r"\buhd\b", "intel_uhd", 3),
     (r"intel\s*(hd|graphics)", "intel_hd", 2),
+    # Generic "Integrated Intel® Graphics" / "Intel Integrated Graphics" (both orders)
+    (r"integrated\s+intel|intel\s+integrated", "intel_integrated", 3),
     # AMD integrated (Radeon without explicit RX)
     (r"radeon\s*rx", "amd_radeon_rx", 10),
     (r"radeon\s*vega", "amd_vega", 5),
@@ -189,6 +201,9 @@ def normalize_spec(
     condition: str,
     price_lkr: float,
     source_url: str,
+    listed_at: str | None = None,
+    windows_included: bool = False,
+    warranty_months: int = 0,
 ) -> LaptopSpec:
     """Build a fully normalized LaptopSpec from raw field values."""
     cpu_tier, cpu_rank = canonicalize_cpu(cpu)
@@ -208,4 +223,7 @@ def normalize_spec(
         gpu_tier=gpu_tier,
         cpu_rank=cpu_rank,
         gpu_rank=gpu_rank,
+        listed_at=listed_at,
+        windows_included=windows_included,
+        warranty_months=warranty_months,
     )

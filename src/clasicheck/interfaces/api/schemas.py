@@ -39,12 +39,18 @@ class ComparableOut(BaseModel):
     price_lkr: float
     similarity_score: float
     source_url: str
+    condition: str = ""
+    listed_at: str | None = None
+    ram_gb: int = 0
+    storage_gb: int = 0
+    storage_type: str = ""
 
 
 class AppraiseResponse(BaseModel):
     verdict: Verdict
     rendered_text: str
     recommended_price: float
+    verdict_reason: str = ""
     stats: StatsOut
     comparables: list[ComparableOut]
     chart_data: dict[str, object] | None = None

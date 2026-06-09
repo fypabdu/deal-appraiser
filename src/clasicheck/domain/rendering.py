@@ -14,14 +14,17 @@ Verdict: {label}
 
 Listing:  {listing_name}
 Specs:    {specs_line}
+Condition: {condition}
 Price:    LKR {price_lkr:,.0f}
-
-Market data ({sample_size} comparable listings):
+{value_additions}
+Market data ({sample_size} comparable listings{date_range_note}):
   Median:      LKR {median:,.0f}
   Fair band:   LKR {low_band:,.0f} - LKR {high_band:,.0f}
   Full range:  LKR {min:,.0f} - LKR {max:,.0f}
 
 {price_note}
+Analysis: {verdict_reason}
+
 Recommended: LKR {recommended_price:,.0f}\
 """
 
@@ -48,9 +51,6 @@ def _specs_line(target: LaptopSpec) -> str:
         parts.append(gpu)
     parts.append(f"{target.ram_gb} GB RAM")
     parts.append(f"{target.storage_gb} GB {target.storage_type}")
-    cond = _known(target.condition)
-    if cond:
-        parts.append(cond)
     return ", ".join(parts)
 
 
@@ -67,6 +67,25 @@ def _price_note(target_price: float, median: float, low_band: float, high_band: 
     return line
 
 
+def _value_additions(target: LaptopSpec) -> str:
+    lines: list[str] = []
+    if target.windows_included:
+        lines.append("  + Windows OS included (approx. LKR 15,000 retail value)")
+    if target.warranty_months:
+        lines.append(f"  + {target.warranty_months} months warranty remaining")
+    return ("\n".join(lines) + "\n") if lines else ""
+
+
+def _date_range_note(comparables: list[Comparable]) -> str:
+    dates = [c.spec.listed_at for c in comparables if c.spec.listed_at]
+    if not dates:
+        return ""
+    min_d, max_d = min(dates), max(dates)
+    if min_d == max_d:
+        return f", listed {min_d}"
+    return f", listed {min_d} to {max_d}"
+
+
 def render_verdict(
     *,
     target: LaptopSpec,
@@ -74,20 +93,25 @@ def render_verdict(
     stats: MarketStats,
     recommended_price: float,
     comparables: list[Comparable],
+    verdict_reason: str = "",
 ) -> str:
     """Return a plain-text appraisal explanation built entirely from computed values."""
+    condition_str = _known(target.condition) or "not specified"
     return _TEMPLATE.format(
         label=_LABEL[verdict],
         listing_name=_listing_name(target),
         specs_line=_specs_line(target),
+        condition=condition_str,
+        value_additions=_value_additions(target),
         price_lkr=target.price_lkr,
         sample_size=stats.sample_size,
+        date_range_note=_date_range_note(comparables),
         median=stats.median,
         low_band=stats.low_band,
         high_band=stats.high_band,
         min=stats.min,
         max=stats.max,
-        price_note=_price_note(target.price_lkr, stats.median, stats.low_band, stats.high_band)
-        + "\n\n",
+        price_note=_price_note(target.price_lkr, stats.median, stats.low_band, stats.high_band),
+        verdict_reason=verdict_reason or "See comparable listings for context.",
         recommended_price=recommended_price,
     )

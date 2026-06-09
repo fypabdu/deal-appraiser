@@ -111,7 +111,7 @@ class IkmanScraper:
         category_url: str,
         *,
         cache_dir: Path,
-        cutoff_year: int = 2026,
+        cutoff_year: int = 2020,
         max_pages: int = 400,
         delay_s: float = 1.5,
         client: httpx.Client | None = None,
@@ -169,7 +169,8 @@ class IkmanScraper:
                 ad_raw = self._fetch_ad(slug)
                 if ad_raw is None:
                     continue
-                listing = self._to_raw_listing(ad_raw)
+                listed_at = oid_to_date(entry["id"]).date().isoformat()
+                listing = self._to_raw_listing(ad_raw, listed_at=listed_at)
                 if listing:
                     yield listing
 
@@ -241,7 +242,9 @@ class IkmanScraper:
         log.info("ikman.ad.fetched", slug=slug)
         return ad
 
-    def _to_raw_listing(self, ad: dict[str, Any]) -> RawListing | None:
+    def _to_raw_listing(
+        self, ad: dict[str, Any], *, listed_at: str | None = None
+    ) -> RawListing | None:
         title = ad.get("title", "")
         description = ad.get("description", "")
         slug = ad.get("slug", "")
@@ -256,6 +259,7 @@ class IkmanScraper:
             description=description,
             price_lkr=price_lkr,
             source_url=f"{_BASE}/en/ad/{slug}",
+            listed_at=listed_at,
         )
 
     def _get(self, url: str, *, retries: int = 3, backoff_s: float = 5.0) -> str:

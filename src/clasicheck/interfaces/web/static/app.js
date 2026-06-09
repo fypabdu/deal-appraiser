@@ -67,18 +67,23 @@
       const model = c.model && c.model !== "unknown" ? c.model : "";
       const name  = [brand, model].filter(Boolean).join(" ") || "Laptop";
       const barW  = Math.round(c.similarity_score * 80);
+      const ramStr  = c.ram_gb   ? c.ram_gb + " GB"        : "-";
+      const storStr = c.storage_gb
+        ? c.storage_gb + " GB " + (c.storage_type || "")
+        : "-";
+      const cond    = c.condition || "-";
+      const dateStr = c.listed_at ? c.listed_at.slice(0, 7) : "-";   // "YYYY-MM"
 
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td>${name}</td>
+        <td><a class="comp-link" href="${c.source_url}" target="_blank" rel="noopener">${name}</a></td>
         <td>${fmtPrice(c.price_lkr)}</td>
+        <td>${ramStr}</td>
+        <td>${storStr}</td>
+        <td>${cond}</td>
+        <td>${dateStr}</td>
         <td>
           <span class="sim-bar" style="width:${barW}px"></span>${fmtPct(c.similarity_score)}
-        </td>
-        <td>
-          <a class="comp-link" href="${c.source_url}" target="_blank" rel="noopener">
-            View ad &rarr;
-          </a>
         </td>`;
       compBodyEl.appendChild(tr);
     });

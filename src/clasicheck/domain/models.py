@@ -12,6 +12,7 @@ class RawListing(BaseModel):
     description: str
     price_lkr: float = Field(gt=0)
     source_url: str
+    listed_at: str | None = None  # ISO-8601 date from MongoDB ObjectID timestamp
 
 
 class LaptopSpec(BaseModel):
@@ -33,6 +34,13 @@ class LaptopSpec(BaseModel):
     gpu_tier: str
     cpu_rank: int = Field(ge=0)
     gpu_rank: int = Field(ge=0)
+
+    # Scraped metadata -- not extracted by the LLM
+    listed_at: str | None = None  # ISO-8601 date from MongoDB ObjectID timestamp
+
+    # Extracted value additions
+    windows_included: bool = False
+    warranty_months: int = Field(default=0, ge=0)
 
 
 class MarketStats(BaseModel):

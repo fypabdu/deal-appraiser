@@ -18,11 +18,13 @@ class ListingRepository(Protocol):
         embedding: list[float],
         *,
         gpu_tier: str,
+        cpu_tier: str = "",
+        condition: str = "",
         top_k: int,
         ram_gb: int | None = None,
         storage_gb: int | None = None,
     ) -> list[Comparable]:
-        """Return up to top_k comparables filtered by gpu_tier, ranked by similarity."""
+        """Return up to top_k comparables filtered by tier and condition, ranked by similarity."""
         ...
 
     def count(self) -> int:

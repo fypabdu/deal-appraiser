@@ -110,3 +110,31 @@ def test_normalize_spec_populates_tiers() -> None:
     assert spec.gpu_tier != "unknown"
     assert spec.cpu_rank > 0
     assert spec.gpu_rank > 0
+
+
+@pytest.mark.unit
+def test_cpu_core5_ultra5_recognized() -> None:
+    """Intel Core 5 and Core Ultra 5 (new naming scheme) must not map to unknown."""
+    for cpu_str in (
+        "Intel Core 5 120U",
+        "Intel Core 7 150U",
+        "Intel Core Ultra 5 125H",
+        "Intel Core Ultra 7 165H",
+        "Intel Core 3 100U",
+        "Intel Core Ultra 9 185H",
+    ):
+        tier, rank = canonicalize_cpu(cpu_str)
+        assert tier != "unknown", f"Expected known tier for {cpu_str!r}, got {tier!r}"
+        assert rank > 0, f"Expected rank > 0 for {cpu_str!r}"
+
+
+@pytest.mark.unit
+def test_integrated_intel_gpu_recognized() -> None:
+    """Integrated Intel graphics descriptions must not map to gpu_tier='unknown'."""
+    for gpu_str in (
+        "Integrated Intel® UHD Graphics",
+        "Intel Integrated Graphics",
+        "integrated intel iris xe",
+    ):
+        tier, rank = canonicalize_gpu(gpu_str)
+        assert tier != "unknown", f"Expected known tier for {gpu_str!r}, got {tier!r}"
