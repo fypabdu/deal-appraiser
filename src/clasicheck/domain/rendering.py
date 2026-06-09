@@ -3,27 +3,68 @@
 from clasicheck.domain.models import Comparable, LaptopSpec, MarketStats, Verdict
 
 _LABEL = {
-    Verdict.GREAT_DEAL: "Great Deal",
-    Verdict.FAIR: "Fair Price",
-    Verdict.OVERPRICED: "Overpriced",
-    Verdict.INSUFFICIENT_DATA: "Insufficient Data",
+    Verdict.GREAT_DEAL: "GREAT DEAL",
+    Verdict.FAIR: "FAIR PRICE",
+    Verdict.OVERPRICED: "OVERPRICED",
+    Verdict.INSUFFICIENT_DATA: "INSUFFICIENT DATA",
 }
 
 _TEMPLATE = """\
 Verdict: {label}
 
-Target: {brand} {model} ({cpu}, {gpu}, {ram_gb} GB RAM, {storage_gb} GB {storage_type}, {condition})
-Listed price: LKR {price_lkr:,.0f}
+Listing:  {listing_name}
+Specs:    {specs_line}
+Price:    LKR {price_lkr:,.0f}
 
-Market baseline ({sample_size} comparable listings):
-  Median: LKR {median:,.0f}
-  Fair-value band: LKR {low_band:,.0f} - {high_band:,.0f}
-  Range: LKR {min:,.0f} - {max:,.0f}
+Market data ({sample_size} comparable listings):
+  Median:      LKR {median:,.0f}
+  Fair band:   LKR {low_band:,.0f} - LKR {high_band:,.0f}
+  Full range:  LKR {min:,.0f} - LKR {max:,.0f}
 
-Recommended price: LKR {recommended_price:,.0f}
-{comparables_section}"""
+{price_note}
+Recommended: LKR {recommended_price:,.0f}\
+"""
 
-_COMPARABLE_ROW = "  - {brand} {model}: LKR {price:,.0f} (similarity {score:.0%})"
+
+def _known(val: str) -> str | None:
+    """Return val if it is not empty or a placeholder, else None."""
+    return None if not val or val.strip().lower() in ("unknown", "n/a", "none", "-") else val
+
+
+def _listing_name(target: LaptopSpec) -> str:
+    brand = _known(target.brand)
+    model = _known(target.model)
+    parts = [p for p in [brand, model] if p]
+    return " ".join(parts) or "Laptop (brand/model not identified)"
+
+
+def _specs_line(target: LaptopSpec) -> str:
+    parts: list[str] = []
+    cpu = _known(target.cpu)
+    if cpu:
+        parts.append(cpu)
+    gpu = _known(target.gpu)
+    if gpu:
+        parts.append(gpu)
+    parts.append(f"{target.ram_gb} GB RAM")
+    parts.append(f"{target.storage_gb} GB {target.storage_type}")
+    cond = _known(target.condition)
+    if cond:
+        parts.append(cond)
+    return ", ".join(parts)
+
+
+def _price_note(target_price: float, median: float, low_band: float, high_band: float) -> str:
+    pct = (target_price - median) / median * 100
+    direction = "above" if pct >= 0 else "below"
+    line = f"Listed price is {abs(pct):.1f}% {direction} the median."
+    if low_band <= target_price <= high_band:
+        line += " This falls within the fair-value band."
+    elif target_price < low_band:
+        line += " This is below the fair-value band -- a strong deal."
+    else:
+        line += " This is above the fair-value band."
+    return line
 
 
 def render_verdict(
@@ -35,26 +76,10 @@ def render_verdict(
     comparables: list[Comparable],
 ) -> str:
     """Return a plain-text appraisal explanation built entirely from computed values."""
-    comp_lines = [
-        _COMPARABLE_ROW.format(
-            brand=c.spec.brand,
-            model=c.spec.model,
-            price=c.spec.price_lkr,
-            score=c.similarity_score,
-        )
-        for c in comparables
-    ]
-    comparables_section = "Comparables used:\n" + "\n".join(comp_lines) if comp_lines else ""
     return _TEMPLATE.format(
         label=_LABEL[verdict],
-        brand=target.brand,
-        model=target.model,
-        cpu=target.cpu,
-        gpu=target.gpu,
-        ram_gb=target.ram_gb,
-        storage_gb=target.storage_gb,
-        storage_type=target.storage_type,
-        condition=target.condition,
+        listing_name=_listing_name(target),
+        specs_line=_specs_line(target),
         price_lkr=target.price_lkr,
         sample_size=stats.sample_size,
         median=stats.median,
@@ -62,6 +87,7 @@ def render_verdict(
         high_band=stats.high_band,
         min=stats.min,
         max=stats.max,
+        price_note=_price_note(target.price_lkr, stats.median, stats.low_band, stats.high_band)
+        + "\n\n",
         recommended_price=recommended_price,
-        comparables_section=comparables_section,
     )

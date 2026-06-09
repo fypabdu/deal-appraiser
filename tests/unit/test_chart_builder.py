@@ -19,13 +19,28 @@ def _response() -> AppraiseResponse:
     )
     comparables = [
         ComparableOut(
-            listing_id="c1", brand="Dell", model="XPS", price_lkr=135000.0, similarity_score=0.95
+            listing_id="c1",
+            brand="Dell",
+            model="XPS",
+            price_lkr=135000.0,
+            similarity_score=0.95,
+            source_url="https://ikman.lk/1",
         ),
         ComparableOut(
-            listing_id="c2", brand="HP", model="Envy", price_lkr=142000.0, similarity_score=0.85
+            listing_id="c2",
+            brand="HP",
+            model="Envy",
+            price_lkr=142000.0,
+            similarity_score=0.85,
+            source_url="https://ikman.lk/2",
         ),
         ComparableOut(
-            listing_id="c3", brand="Lenovo", model="T14", price_lkr=158000.0, similarity_score=0.75
+            listing_id="c3",
+            brand="Lenovo",
+            model="T14",
+            price_lkr=158000.0,
+            similarity_score=0.75,
+            source_url="https://ikman.lk/3",
         ),
     ]
     return AppraiseResponse(

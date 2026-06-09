@@ -107,6 +107,7 @@ def make_appraise_router(
                 model=c.spec.model,
                 price_lkr=c.spec.price_lkr,
                 similarity_score=c.similarity_score,
+                source_url=c.spec.source_url,
             )
             for c in state.get("comparables", [])
         ]

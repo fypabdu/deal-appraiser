@@ -38,6 +38,7 @@ class ComparableOut(BaseModel):
     model: str
     price_lkr: float
     similarity_score: float
+    source_url: str
 
 
 class AppraiseResponse(BaseModel):
