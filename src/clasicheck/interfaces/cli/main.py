@@ -12,6 +12,7 @@ from clasicheck.adapters.storage.chroma import ChromaListingRepository
 from clasicheck.application.ingestion import IngestionPipeline
 from clasicheck.config import Settings
 from clasicheck.graph.builder import run_appraisal
+from clasicheck.logging import configure_logging
 from clasicheck.ports.embeddings import EmbeddingProvider
 from clasicheck.ports.llm import LLMProvider
 from clasicheck.ports.repository import ListingRepository
@@ -35,6 +36,12 @@ def create_cli(
 ) -> typer.Typer:
     """Return a Typer app bound to the provided service dependencies."""
     settings = Settings()
+
+    configure_logging(
+        level=settings.log_level,
+        use_json=settings.log_json,
+        log_dir=Path(settings.log_dir) if settings.log_dir else None,
+    )
 
     if llm_override is not None and embed_override is not None:
         llm: LLMProvider = llm_override

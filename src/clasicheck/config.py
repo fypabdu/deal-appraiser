@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     # Logging
     log_level: str = "INFO"
     log_json: bool = False
+    log_dir: str = "./logs"  # set to empty string to disable file logging
 
     # Observability (optional tracing)
     trace_provider: TracingProvider = TracingProvider.NONE

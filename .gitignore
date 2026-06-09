@@ -24,6 +24,9 @@ env/
 chroma_data/
 .chroma/
 
+# Log files
+logs/
+
 # Caches
 .cache/
 .pytest_cache/
