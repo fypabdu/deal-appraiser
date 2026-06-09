@@ -47,6 +47,27 @@ def test_gpu_canonicalize_unknown_fallback() -> None:
 
 
 @pytest.mark.unit
+def test_gpu_canonicalize_rtx_2050() -> None:
+    tier, rank = canonicalize_gpu("NVIDIA GeForce RTX 2050")
+    assert tier == "rtx_2050"
+    assert rank > 0
+
+
+@pytest.mark.unit
+def test_gpu_canonicalize_gtx_10_series() -> None:
+    assert canonicalize_gpu("GTX 1060")[0] == "gtx_1060"
+    assert canonicalize_gpu("GTX 1050 Ti")[0] == "gtx_1050ti"
+    assert canonicalize_gpu("GTX 1050")[0] == "gtx_1050"
+    assert canonicalize_gpu("GeForce GTX 1080")[0] == "gtx_1080"
+
+
+@pytest.mark.unit
+def test_gpu_canonicalize_gtx_9_series() -> None:
+    assert canonicalize_gpu("GTX 960M")[0] == "gtx_960"
+    assert canonicalize_gpu("NVIDIA GTX 950")[0] == "gtx_950"
+
+
+@pytest.mark.unit
 def test_bucket_ram_values() -> None:
     assert bucket_ram(4) == "4gb"
     assert bucket_ram(8) == "8gb"

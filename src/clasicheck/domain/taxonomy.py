@@ -81,9 +81,23 @@ _GPU_RULES: list[tuple[str, str, int]] = [
     (r"rtx\s*2080", "rtx_2080", 15),
     (r"rtx\s*2070", "rtx_2070", 14),
     (r"rtx\s*2060", "rtx_2060", 13),
+    (r"rtx\s*2050", "rtx_2050", 11),
     # NVIDIA GTX 16 series
     (r"gtx\s*1660", "gtx_1660", 12),
     (r"gtx\s*1650", "gtx_1650", 11),
+    # NVIDIA GTX 10 series (very common in Sri Lanka used market)
+    (r"gtx\s*1080", "gtx_1080", 13),
+    (r"gtx\s*1070", "gtx_1070", 12),
+    (r"gtx\s*1060", "gtx_1060", 11),
+    (r"gtx\s*1050\s*ti", "gtx_1050ti", 9),
+    (r"gtx\s*1050", "gtx_1050", 8),
+    # NVIDIA GTX 9 series
+    (r"gtx\s*980", "gtx_980", 10),
+    (r"gtx\s*970", "gtx_970", 9),
+    (r"gtx\s*960", "gtx_960", 8),
+    (r"gtx\s*950", "gtx_950", 7),
+    (r"gtx\s*940", "gtx_940", 5),
+    (r"gtx\s*930", "gtx_930", 4),
     # NVIDIA MX series (budget discrete)
     (r"mx\s*5", "nvidia_mx500", 7),
     (r"mx\s*4", "nvidia_mx400", 6),
