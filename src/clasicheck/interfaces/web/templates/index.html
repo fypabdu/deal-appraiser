@@ -7,11 +7,50 @@
   <script src="https://cdn.plot.ly/plotly-2.32.0.min.js" charset="utf-8"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
-    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1a1a2e; }
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1a1a2e; }
     h1 { color: #1a1a2e; margin-bottom: 0.25rem; }
     .subtitle { color: #555; margin-top: 0; margin-bottom: 1.5rem; }
 
-    /* URL lookup row */
+    /* ---- Market Index ---- */
+    .market-section { background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 1.25rem 1.5rem; margin-bottom: 2rem; }
+    .market-header { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 1rem; }
+    .market-header h2 { margin: 0; font-size: 1.15rem; color: #16213e; }
+    .market-badge { font-size: 0.78rem; color: #666; background: #e8eaf6; padding: 0.15rem 0.5rem; border-radius: 10px; }
+    #market-refresh-btn { margin-left: auto; font-size: 0.82rem; padding: 0.25rem 0.65rem; background: white; color: #16213e; border: 1px solid #c5cae9; border-radius: 4px; cursor: pointer; }
+    #market-refresh-btn:hover { background: #e8eaf6; }
+
+    #market-loading { color: #888; font-size: 0.9rem; padding: 0.5rem 0; }
+    #market-error { color: #c62828; font-size: 0.9rem; }
+
+    /* summary cards */
+    .stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1.25rem; }
+    @media (max-width: 600px) { .stat-cards { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card { background: white; border: 1px solid #e0e0e0; border-radius: 5px; padding: 0.75rem 1rem; }
+    .stat-value { font-size: 1.15rem; font-weight: 700; color: #16213e; margin-bottom: 0.15rem; }
+    .stat-label { font-size: 0.78rem; color: #777; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    /* charts grid */
+    .charts-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+    @media (max-width: 600px) { .charts-grid-2 { grid-template-columns: 1fr; } }
+    .charts-grid-2 > div { min-height: 260px; }
+
+    .charts-grid-full { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+    @media (max-width: 700px) { .charts-grid-full { grid-template-columns: 1fr; } }
+
+    /* tables */
+    .market-tables { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-top: 1rem; }
+    @media (max-width: 700px) { .market-tables { grid-template-columns: 1fr; } }
+    .market-table-wrap h3 { font-size: 0.9rem; margin: 0 0 0.5rem; color: #444; text-transform: uppercase; letter-spacing: 0.04em; }
+    .mini-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .mini-table th { text-align: left; padding: 0.3rem 0.5rem; background: #e8eaf6; color: #16213e; border-bottom: 2px solid #c5cae9; font-size: 0.8rem; }
+    .mini-table td { padding: 0.3rem 0.5rem; border-bottom: 1px solid #eee; }
+    .mini-table tr:last-child td { border-bottom: none; }
+    .mini-table tr:hover td { background: #f5f5f5; }
+
+    /* section divider */
+    .section-divider { border: none; border-top: 1px solid #ddd; margin: 2rem 0; }
+
+    /* ---- URL lookup ---- */
     .url-row { display: flex; gap: 0.5rem; align-items: stretch; }
     .url-row input { flex: 1; }
     .url-row button { white-space: nowrap; }
@@ -70,7 +109,85 @@
   <h1>ClasiCheck</h1>
   <p class="subtitle">Appraise a second-hand laptop listing from ikman.lk</p>
 
-  <!-- Mode 1: paste an ikman URL and let the app fill in the details -->
+  <!-- Market Index -->
+  <section class="market-section">
+    <div class="market-header">
+      <h2>Market Index</h2>
+      <span class="market-badge" id="market-unknown-badge"></span>
+      <button id="market-refresh-btn" type="button">Refresh</button>
+    </div>
+
+    <div id="market-loading">Loading market data...</div>
+    <div id="market-error" style="display:none"></div>
+
+    <div id="market-content" style="display:none">
+
+      <!-- summary cards -->
+      <div class="stat-cards">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-total">-</div>
+          <div class="stat-label">Indexed listings</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-latest">-</div>
+          <div class="stat-label">Latest ad</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-median">-</div>
+          <div class="stat-label">Median price</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-range">-</div>
+          <div class="stat-label">Price range</div>
+        </div>
+      </div>
+
+      <!-- row 1: condition + RAM -->
+      <div class="charts-grid-2">
+        <div id="mkt-cond"></div>
+        <div id="mkt-ram"></div>
+      </div>
+
+      <!-- row 2: year + condition price -->
+      <div class="charts-grid-2">
+        <div id="mkt-year"></div>
+        <div id="mkt-cond-price"></div>
+      </div>
+
+      <!-- row 3: GPU tier bars side-by-side -->
+      <div class="charts-grid-full">
+        <div id="mkt-gpu-count"></div>
+        <div id="mkt-gpu-price"></div>
+      </div>
+
+      <!-- tables -->
+      <div class="market-tables">
+        <div class="market-table-wrap">
+          <h3>GPU tier breakdown</h3>
+          <table class="mini-table">
+            <thead>
+              <tr><th>GPU Tier</th><th>Listings</th><th>Median price</th><th>Range</th></tr>
+            </thead>
+            <tbody id="gpu-tier-body"></tbody>
+          </table>
+        </div>
+        <div class="market-table-wrap">
+          <h3>Storage type</h3>
+          <table class="mini-table">
+            <thead>
+              <tr><th>Type</th><th>Listings</th><th>Share</th></tr>
+            </thead>
+            <tbody id="stor-type-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /market-content -->
+  </section>
+
+  <hr class="section-divider" />
+
+  <!-- Mode 1: paste an ikman URL -->
   <div>
     <label for="url-lookup">ikman.lk listing URL</label>
     <div class="url-row">
@@ -82,7 +199,7 @@
 
   <div class="divider">or fill in manually</div>
 
-  <!-- Mode 2: manual entry (also shows pre-filled data after a lookup) -->
+  <!-- Mode 2: manual entry -->
   <form id="appraise-form">
     <div>
       <label for="title">Title</label>
@@ -106,7 +223,7 @@
     <p>The vector store does not have enough comparable listings to appraise this item.</p>
     <p>Ingest some listings first:</p>
     <p><code>uv run clasicheck ingest tests/fixtures/sample_listings.json</code></p>
-    <p>Then try appraising again.</p>
+    <p>Then try again.</p>
   </div>
   <div id="result"></div>
   <div id="comparables">
@@ -130,5 +247,6 @@
 
   <script src="/static/app.js?v=4"></script>
   <script src="/static/charts.js?v=4"></script>
+  <script src="/static/market-stats.js?v=1"></script>
 </body>
 </html>

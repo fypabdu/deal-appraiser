@@ -155,3 +155,7 @@ class ChromaListingRepository:
             "embed_model": self._col.metadata.get(_META_EMBED_MODEL_KEY, ""),
             "collection": self._col.name,
         }
+
+    def all_metadata(self) -> list[dict[str, Any]]:
+        result = self._col.get(include=["metadatas"])
+        return list(result.get("metadatas") or [])

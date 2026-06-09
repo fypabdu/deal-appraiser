@@ -100,6 +100,21 @@ class FakeListingRepository:
     def collection_info(self) -> dict[str, Any]:
         return {"count": self.count(), "embed_model": "fake-embed"}
 
+    def all_metadata(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "gpu_tier": spec.gpu_tier,
+                "cpu_tier": spec.cpu_tier,
+                "condition": spec.condition,
+                "ram_gb": spec.ram_gb,
+                "storage_gb": spec.storage_gb,
+                "price_lkr": spec.price_lkr,
+                "listed_year": int(spec.listed_at[:4]) if spec.listed_at else 0,
+                "spec_json": spec.model_dump_json(),
+            }
+            for spec, _ in self._store.values()
+        ]
+
 
 def _default_for_annotation(annotation: Any, field_name: str = "") -> Any:
     """Return a safe zero-value for a type annotation."""

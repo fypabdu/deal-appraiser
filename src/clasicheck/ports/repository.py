@@ -34,3 +34,7 @@ class ListingRepository(Protocol):
     def collection_info(self) -> dict[str, Any]:
         """Return metadata about the collection (count, embed_model, etc.)."""
         ...
+
+    def all_metadata(self) -> list[dict[str, Any]]:
+        """Return every document's metadata dict (no embeddings) for bulk analytics."""
+        ...

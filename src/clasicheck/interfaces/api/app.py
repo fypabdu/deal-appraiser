@@ -14,6 +14,7 @@ from clasicheck.config import Settings
 from clasicheck.interfaces.api.routes.appraise import make_appraise_router
 from clasicheck.interfaces.api.routes.fetch_ad import make_fetch_ad_router
 from clasicheck.interfaces.api.routes.ingest import make_ingest_router
+from clasicheck.interfaces.api.routes.stats import make_stats_router
 from clasicheck.logging import configure_logging
 from clasicheck.observability import configure_tracing
 from clasicheck.ports.embeddings import EmbeddingProvider
@@ -107,9 +108,11 @@ def create_app(
         repository=repository,
         scrape_cache_dir=scrape_cache_dir,
     )
+    stats_router = make_stats_router(repository=repository)
     app.include_router(appraise_router)
     app.include_router(ingest_router)
     app.include_router(make_fetch_ad_router())
+    app.include_router(stats_router)
 
     return app
 
