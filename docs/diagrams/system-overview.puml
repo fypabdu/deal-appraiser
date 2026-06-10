@@ -29,7 +29,7 @@ package "Domain" {
 }
 
 package "Adapters" {
-  component [OpenAI\ngpt-4o-mini] as OpenAI
+  component [OpenAI\ngpt-4o] as OpenAI
   component [Ollama\nnomic-embed-text] as Ollama
   component [ChromaDB\n(vector store)] as Chroma
   component [ikman.lk\nScraper] as Scraper

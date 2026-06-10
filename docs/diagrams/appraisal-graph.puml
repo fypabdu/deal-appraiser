@@ -13,12 +13,13 @@ state parse_target : Extract LaptopSpec from\nraw listing text via LLM\n(functio
 
 state retrieve : Query ChromaDB:\n1. Filter: gpu_tier + condition\n   (cpu_tier fallback for integrated GPU)\n2. Rank: cosine similarity\n3. Exclude: self (same source_url)\n4. Compute: median, IQR, fair band
 
-state verdict : LLM judges the listing:\n- Compare price to fair band\n- Consider spec differences vs comparables\n- Weight value additions (Windows, warranty)\n- Returns: verdict + reason + recommended_price
+state verdict : LLM judges the listing:\n- Compare price to fair band\n- Consider spec differences vs comparables\n- Weight value additions (Windows, warranty)\n- Detect band inconsistency post-generation\n- Returns: verdict + reason + recommended_price\n- If correction block present, prepend to prompt
 
-state render : Build human-readable text\nfrom computed values only\n(pure Python, no LLM)
+state render : Build human-readable text\nfrom computed values only\n(pure Python, no LLM)\nApply deterministic band override\nif retries exhausted
 
-state faithfulness_check <<choice>>
 state enough_comparables <<choice>>
+state band_check <<choice>>
+state faithfulness_check <<choice>>
 
 parse_target --> retrieve
 
@@ -28,13 +29,16 @@ enough_comparables --> verdict : >= min_comparables (3)
 enough_comparables --> retrieve : < min_comparables\nAND attempts < max\n[relaxed=True: drop filters]
 enough_comparables --> [*] : < min_comparables\nAND attempts exhausted\n[verdict=insufficient_data]
 
-verdict --> render
+verdict --> band_check
+
+band_check --> verdict : band_violation set\nAND attempts < max\n[correction block prepended to prompt]
+band_check --> render : no violation\nOR attempts exhausted\n[render applies override if still violated]
 
 render --> faithfulness_check
 
 faithfulness_check --> [*] : all figures grounded\nin computed data
 faithfulness_check --> verdict : unsupported number found\nAND attempts < max\n[error appended to prompt]
-faithfulness_check --> [*] : unsupported number found\nAND attempts exhausted
+faithfulness_check --> [*] : unsupported number found\nAND attempts exhausted\n[warning logged]
 
 note right of retrieve
   AppraisalState carries:
@@ -47,6 +51,19 @@ note right of retrieve
   - rendered_text: str
   - retrieval_attempts: int
   - verdict_attempts: int
+  - band_violation: str
+  - errors: list[str]
+end note
+
+note right of band_check
+  Band-consistency guard:
+  price < low_band AND verdict == overpriced
+    => violation (cannot be overpriced below floor)
+  price > high_band AND verdict == great_deal
+    => violation (cannot be great_deal above ceiling)
+  Within-band verdicts: left to LLM discretion
+  max_verdict_attempts = 3 shared across
+  band and faithfulness retries
 end note
 
 @enduml
