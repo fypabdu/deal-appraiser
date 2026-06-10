@@ -25,18 +25,18 @@ COMPARABLE LISTINGS DETAIL:
 
 APPRAISAL RULES:
 1. Compare the target price to the fair band (25th-75th percentile of comparables).
-   - Below low_band = great_deal
+   - Below low_band = great_deal  (price is below the floor -- strong deal regardless of condition)
    - Within band = fair
    - Above high_band = overpriced
 2. Adjust for significant spec differences vs comparables:
    - More RAM, larger/faster storage, newer GPU => may justify higher price
    - Older CPU gen, HDD vs SSD, worse GPU => price should be lower
 3. Value additions:
-   - windows_included=true adds ~10,000-20,000 LKR to fair value (Windows license cost)
-   - warranty_months > 0: +3,000-8,000 LKR per year of remaining warranty
-4. Condition matters:
-   - If comparables are mostly used and target is new, higher price is expected
-   - If comparables are mostly new and target is used, expect lower price
+   - windows_included=true adds value (Windows license)
+   - warranty_months > 0 adds value (+3,000-8,000 LKR per year of remaining warranty)
+4. Condition matters for context but does NOT override the band rule:
+   - If comparables are mostly used and target is new, note this in verdict_reason
+   - A new listing priced BELOW the floor is still a great_deal -- condition makes it even better value
 5. Base your verdict on EVIDENCE from the comparable listings. Name specific listings.
 
 Return a JSON object with exactly these fields:
@@ -44,6 +44,14 @@ Return a JSON object with exactly these fields:
 - recommended_price: a float -- the fair price you would recommend for this listing (LKR)
 - verdict_reason: 2-4 sentences explaining your verdict with specific evidence (comparable prices, spec differences, value additions)
 - used_comparable_ids: list of listing id strings you relied on most heavily
+{correction_block}\
+"""
+
+_CORRECTION_BLOCK = """\
+
+CORRECTION -- YOUR PREVIOUS VERDICT WAS WRONG:
+{detail}
+You must fix your verdict to be consistent with the price band evidence above.
 """
 
 
@@ -84,6 +92,10 @@ def verdict_node(state: AppraisalState, *, llm: LLMProvider) -> AppraisalState:
     comparables_summary = (
         "\n".join(_comp_summary_line(c) for c in state["comparables"]) or "  (none)"
     )
+
+    prior_violation = state.get("band_violation", "")
+    correction_block = _CORRECTION_BLOCK.format(detail=prior_violation) if prior_violation else ""
+
     prompt = _VERDICT_PROMPT.format(
         target_json=spec.model_dump_json(indent=2),
         median=stats.median,
@@ -93,8 +105,13 @@ def verdict_node(state: AppraisalState, *, llm: LLMProvider) -> AppraisalState:
         max=stats.max,
         sample_size=stats.sample_size,
         comparables_summary=comparables_summary,
+        correction_block=correction_block,
     )
-    log.info("node.verdict.start", model=llm.model_name)
+    log.info(
+        "node.verdict.start",
+        model=llm.model_name,
+        band_correction=bool(prior_violation),
+    )
 
     from pydantic import BaseModel
 
@@ -120,35 +137,44 @@ def verdict_node(state: AppraisalState, *, llm: LLMProvider) -> AppraisalState:
         recommended_price = max(stats.min, min(stats.max, raw_price))
         verdict_reason = str(raw.get("verdict_reason", ""))
 
-        # Band-consistency guard: the LLM cannot label something overpriced when
-        # the price is below the fair floor, or a great_deal when above the ceiling.
-        # Within the band the LLM retains discretion for spec-aware calls.
+        # Detect band inconsistency and write the violation hint for the retry edge.
         price = spec.price_lkr
+        band_violation = ""
         if price < stats.low_band and verdict == Verdict.OVERPRICED:
+            band_violation = (
+                f"Price {price:,.0f} LKR is below the fair-band floor {stats.low_band:,.0f} LKR. "
+                f"A price below the floor is a great_deal by definition -- it cannot be overpriced."
+            )
             log.warning(
-                "node.verdict.band_override",
+                "node.verdict.band_violation",
                 llm_verdict="overpriced",
-                corrected="great_deal",
                 price=price,
                 low_band=stats.low_band,
             )
-            verdict = Verdict.GREAT_DEAL
         elif price > stats.high_band and verdict == Verdict.GREAT_DEAL:
+            band_violation = (
+                f"Price {price:,.0f} LKR is above the fair-band ceiling {stats.high_band:,.0f} LKR. "
+                f"A price above the ceiling is overpriced by definition -- it cannot be a great_deal."
+            )
             log.warning(
-                "node.verdict.band_override",
+                "node.verdict.band_violation",
                 llm_verdict="great_deal",
-                corrected="overpriced",
                 price=price,
                 high_band=stats.high_band,
             )
-            verdict = Verdict.OVERPRICED
 
-        log.info("node.verdict.done", verdict=verdict, recommended_price=recommended_price)
+        log.info(
+            "node.verdict.done",
+            verdict=verdict,
+            recommended_price=recommended_price,
+            band_violation=bool(band_violation),
+        )
         return {
             **state,
             "verdict": verdict,
             "recommended_price": recommended_price,
             "verdict_reason": verdict_reason,
+            "band_violation": band_violation,
             "verdict_attempts": state["verdict_attempts"] + 1,
         }
     except (ValueError, KeyError) as exc:

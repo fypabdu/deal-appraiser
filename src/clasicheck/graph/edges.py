@@ -10,6 +10,7 @@ from clasicheck.guardrails.faithfulness import check_faithfulness
 log = structlog.get_logger(__name__)
 
 _NextAfterRetrieve = Literal["verdict", "retrieve", "end"]
+_NextAfterVerdictNode = Literal["verdict", "render"]
 _NextAfterVerdict = Literal["verdict", "end"]
 
 
@@ -33,6 +34,22 @@ def next_after_retrieve(
 
     log.warning("edge.after_retrieve.exhausted", comparables=n, attempts=attempts)
     return "end"
+
+
+def next_after_verdict_node(
+    state: AppraisalState,
+    *,
+    max_attempts: int,
+) -> _NextAfterVerdictNode:
+    """Route directly after the verdict node: retry if band inconsistency detected."""
+    if state.get("band_violation") and state["verdict_attempts"] < max_attempts:
+        log.info(
+            "edge.after_verdict_node.band_retry",
+            attempts=state["verdict_attempts"],
+            violation=state["band_violation"],
+        )
+        return "verdict"
+    return "render"
 
 
 def next_after_verdict(

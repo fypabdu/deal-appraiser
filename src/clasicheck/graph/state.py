@@ -30,6 +30,9 @@ class AppraisalState(TypedDict, total=True):
     # --- Control ---
     retrieval_attempts: int
     verdict_attempts: int
+    # Non-empty when the last verdict contradicted the price band; text is the
+    # correction hint injected into the next verdict prompt.
+    band_violation: str
     errors: list[str]
 
 
@@ -55,5 +58,6 @@ def initial_state(
         rendered_text="",
         retrieval_attempts=0,
         verdict_attempts=0,
+        band_violation="",
         errors=[],
     )

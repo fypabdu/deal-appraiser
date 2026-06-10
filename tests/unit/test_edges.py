@@ -4,7 +4,7 @@ import pytest
 
 from clasicheck.domain.models import Comparable, MarketStats, Verdict
 from clasicheck.domain.taxonomy import normalize_spec
-from clasicheck.graph.edges import next_after_retrieve, next_after_verdict
+from clasicheck.graph.edges import next_after_retrieve, next_after_verdict, next_after_verdict_node
 from clasicheck.graph.state import AppraisalState, initial_state
 
 _MIN_COMPARABLES = 3
@@ -141,3 +141,33 @@ def test_after_verdict_ends_when_verdict_attempts_exhausted() -> None:
         "verdict_attempts": _MAX_VERDICT,
     }
     assert next_after_verdict(state, max_attempts=_MAX_VERDICT) == "end"
+
+
+# --- next_after_verdict_node (band consistency check) ---
+
+
+@pytest.mark.unit
+def test_after_verdict_node_routes_to_render_when_no_violation() -> None:
+    state: AppraisalState = {**_base(), "verdict_attempts": 1, "band_violation": ""}
+    assert next_after_verdict_node(state, max_attempts=_MAX_VERDICT) == "render"
+
+
+@pytest.mark.unit
+def test_after_verdict_node_retries_on_band_violation_within_budget() -> None:
+    state: AppraisalState = {
+        **_base(),
+        "verdict_attempts": 1,
+        "band_violation": "Price 77,500 is below the floor 87,188.",
+    }
+    assert next_after_verdict_node(state, max_attempts=_MAX_VERDICT) == "verdict"
+
+
+@pytest.mark.unit
+def test_after_verdict_node_routes_to_render_when_budget_exhausted() -> None:
+    # Violation persists but no more retries -- proceed to render for fallback override.
+    state: AppraisalState = {
+        **_base(),
+        "verdict_attempts": _MAX_VERDICT,
+        "band_violation": "Price 77,500 is below the floor 87,188.",
+    }
+    assert next_after_verdict_node(state, max_attempts=_MAX_VERDICT) == "render"

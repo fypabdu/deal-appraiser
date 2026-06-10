@@ -93,8 +93,10 @@ class _LLMAlwaysReturns:
         self.model_name = "stub"
         self._verdict = verdict
         self._price = recommended_price
+        self.last_prompt: str = ""
 
     def complete(self, prompt: str, *, schema: type | None = None) -> object:
+        self.last_prompt = prompt
         return {
             "verdict": self._verdict,
             "recommended_price": self._price,
@@ -103,7 +105,7 @@ class _LLMAlwaysReturns:
         }
 
 
-def _state_with_price(price: float) -> AppraisalState:
+def _state_with_price(price: float, band_violation: str = "") -> AppraisalState:
     """State where target price is set to an explicit value."""
     spec = normalize_spec(
         brand="HP",
@@ -133,34 +135,70 @@ def _state_with_price(price: float) -> AppraisalState:
         price_lkr=price,
         source_url="https://ikman.lk/target",
     )
-    return {**base, "target_spec": spec, "comparables": [comparable], "stats": stats}
+    return {
+        **base,
+        "target_spec": spec,
+        "comparables": [comparable],
+        "stats": stats,
+        "band_violation": band_violation,
+    }
 
 
 @pytest.mark.unit
-def test_band_override_below_floor_cannot_be_overpriced() -> None:
-    # Price 77,500 is below low_band 87,188 -- LLM says overpriced, must be corrected.
+def test_band_violation_below_floor_sets_band_violation() -> None:
+    # Price 77,500 < low_band 87,188 and LLM says overpriced -- violation should be flagged.
     state = verdict_node(
         _state_with_price(77_500.0),
         llm=_LLMAlwaysReturns("overpriced"),  # type: ignore[arg-type]
     )
-    assert state["verdict"] == Verdict.GREAT_DEAL
+    assert state["band_violation"] != ""
+    assert "77,500" in state["band_violation"] or "77500" in state["band_violation"]
+    # Verdict is NOT overridden here -- that is the retry edge's job.
+    assert state["verdict"] == Verdict.OVERPRICED
 
 
 @pytest.mark.unit
-def test_band_override_above_ceiling_cannot_be_great_deal() -> None:
-    # Price 125,000 is above high_band 110,812 -- LLM says great_deal, must be corrected.
+def test_band_violation_above_ceiling_sets_band_violation() -> None:
+    # Price 125,000 > high_band 110,812 and LLM says great_deal -- violation flagged.
     state = verdict_node(
         _state_with_price(125_000.0),
         llm=_LLMAlwaysReturns("great_deal"),  # type: ignore[arg-type]
     )
-    assert state["verdict"] == Verdict.OVERPRICED
+    assert state["band_violation"] != ""
+    assert state["verdict"] == Verdict.GREAT_DEAL
 
 
 @pytest.mark.unit
-def test_band_override_within_band_lllm_verdict_preserved() -> None:
-    # Price 99,000 is inside the band -- LLM spec-aware call should be kept as-is.
+def test_band_violation_within_band_clears_flag() -> None:
+    # Price 99,000 is inside the band -- no violation, LLM verdict preserved.
     state = verdict_node(
         _state_with_price(99_000.0),
         llm=_LLMAlwaysReturns("overpriced"),  # type: ignore[arg-type]
     )
+    assert state["band_violation"] == ""
     assert state["verdict"] == Verdict.OVERPRICED
+
+
+@pytest.mark.unit
+def test_band_violation_correction_block_injected_on_retry() -> None:
+    # When state already has a band_violation, the correction block must appear in the prompt.
+    prior_hint = "Price 77,500 is below the floor. Must be great_deal."
+    llm = _LLMAlwaysReturns("great_deal")
+    verdict_node(
+        _state_with_price(77_500.0, band_violation=prior_hint),
+        llm=llm,  # type: ignore[arg-type]
+    )
+    assert "CORRECTION" in llm.last_prompt
+    assert prior_hint in llm.last_prompt
+
+
+@pytest.mark.unit
+def test_band_violation_cleared_when_retry_succeeds() -> None:
+    # After a retry where the LLM returns the correct verdict, band_violation is cleared.
+    prior_hint = "Price 77,500 is below the floor. Must be great_deal."
+    state = verdict_node(
+        _state_with_price(77_500.0, band_violation=prior_hint),
+        llm=_LLMAlwaysReturns("great_deal"),  # type: ignore[arg-type]
+    )
+    assert state["band_violation"] == ""
+    assert state["verdict"] == Verdict.GREAT_DEAL
