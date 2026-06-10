@@ -28,7 +28,7 @@ uvicorn clasicheck.interfaces.api.app:app --reload
 | Language / runtime | Python 3.11, uv |
 | API | FastAPI |
 | LLM orchestration | LangGraph (state machine) |
-| Structured extraction | OpenAI gpt-4o-mini + function calling |
+| Structured extraction | OpenAI gpt-4o + function calling |
 | Embeddings | Ollama nomic-embed-text (local) |
 | Vector store | ChromaDB (cosine similarity) |
 | Scraping | httpx + custom ikman.lk parser |

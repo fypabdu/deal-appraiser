@@ -20,7 +20,7 @@ Each entry states the decision, why it was made, and what was traded away.
 
 **Why:** The workflow has genuine branching: retry on thin market, retry on faithfulness failure, early exit on insufficient data. A plain function chain cannot express these loops without ad-hoc flags and nested conditionals. LangGraph makes the control flow explicit and inspectable (every node writes to a shared state dict that can be logged or traced).
 
-**Tradeoff:** LangGraph adds a dependency and a learning curve. For a strictly linear pipeline it would be over-engineering. The complexity pays off here because there are three distinct retry axes (retrieval, verdict, faithfulness).
+**Tradeoff:** LangGraph adds a dependency and a learning curve. For a strictly linear pipeline it would be over-engineering. The complexity pays off here because there are three independent retry axes: retrieval (thin comparable pool), band-consistency (verdict label contradicts price position), and faithfulness (hallucinated number in output). Each axis needs its own conditional edge and budget without interfering with the others.
 
 ---
 
@@ -60,7 +60,7 @@ Each entry states the decision, why it was made, and what was traded away.
 
 **Why:** The most dangerous LLM failure mode for a pricing tool is hallucinating a price. A simple set-membership check catches this instantly with zero cost and zero false negatives for this specific constraint.
 
-**Tradeoff:** Only checks numeric values, not semantic faithfulness ("the listing is fair" when the stats say overpriced). A full semantic guardrail would require an LLM-as-judge, adding latency and cost. The current check covers the hardest failure mode (invented numbers) and defers the softer failure modes to prompt engineering.
+**Tradeoff:** Only checks numeric values. Semantic label errors ("overpriced" when the price is below the floor) are not caught by this guard -- they require comparing the verdict label against the price band, which is a separate deterministic check (see Decision 11).
 
 ---
 
@@ -101,3 +101,13 @@ Each entry states the decision, why it was made, and what was traded away.
 **Why:** Any listing that has previously been ingested will appear as its own nearest neighbour (cosine similarity approaching 1.0) when appraised. This would skew the statistics and produce a circular verdict. The fix is a simple filter applied after the vector query.
 
 **Tradeoff:** Requires `source_url` to be stored in ChromaDB metadata and returned in query results. This was not in the original schema and was added as a fix when the bug was observed in production.
+
+---
+
+## 11. Deterministic band-consistency guardrail
+
+**Decision:** After every LLM verdict call, the verdict node checks whether the returned label is mathematically consistent with the price position: if `price < low_band` the verdict cannot be `overpriced`; if `price > high_band` the verdict cannot be `great_deal`. On a violation, a correction block is written to state and the graph retries the verdict node. If retries are exhausted, the render node applies a deterministic label override as a last resort.
+
+**Why:** The faithfulness guardrail (Decision 6) checks numbers but not label semantics. A live appraisal of an HP ProBook priced 12% below the fair-band floor returned `overpriced` -- the LLM correctly observed the listing was new while comparables were used, then inverted the conclusion ("new should cost more, therefore this price is wrong") rather than the correct one ("new and cheaper than used = even better deal"). The contradiction was invisible to the faithfulness check because no number was hallucinated. The band-consistency guard catches this class of error deterministically without an LLM judge.
+
+**Tradeoff:** Only catches label errors at the hard boundaries (below floor / above ceiling). Within-band verdicts are left to LLM discretion -- a listing priced inside the fair band can legitimately be called overpriced (bad condition vs comparables) or a great deal (accessories included). Intercepting those cases would remove the spec-aware reasoning that justifies having an LLM in the loop at all.

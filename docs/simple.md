@@ -64,9 +64,19 @@ The AI considers:
 
 ## How it avoids making things up
 
+### Faithfulness check (invented numbers)
+
 LLMs sometimes invent numbers. After the AI writes its verdict, the system automatically checks: **does every price mentioned in the text actually exist in the data?**
 
 If the AI writes "similar laptops sell for 250,000 LKR" but the comparables data has no 250,000 LKR listing, the response is rejected and the AI is asked to try again.
+
+### Band-consistency check (wrong verdict label)
+
+A separate guard catches a different failure mode: the AI returning a verdict label that contradicts the price position.
+
+Example: a laptop priced 12% below the fair-price floor. The correct verdict is "great deal". But the AI once returned "overpriced" -- it reasoned that a new laptop "should" be priced higher than used comparables, and confused that observation with the listing being expensive.
+
+After every verdict, the system checks: if the price is below the floor, the verdict cannot be "overpriced". If it is above the ceiling, the verdict cannot be "great deal". When that rule is violated, the AI is shown a correction message and asked to revise. If it still gets it wrong after retries, the system overrides the label deterministically.
 
 ---
 
@@ -74,12 +84,12 @@ If the AI writes "similar laptops sell for 250,000 LKR" but the comparables data
 
 | What | Technology | Why |
 |---|---|---|
-| AI reasoning | OpenAI gpt-4o-mini | Smart enough for extraction + verdict; cheap (~$0.001 per appraisal) |
+| AI reasoning | OpenAI gpt-4o | Stronger reasoning for extraction + verdict; ~$0.01 per appraisal |
 | Embeddings (fingerprinting) | Ollama nomic-embed-text (local) | Free, fast, and consistent -- changing this would break the whole database |
 | Database | ChromaDB | Designed for vector/similarity search; runs locally, no server needed |
 | Scraping | Custom httpx scraper | ikman.lk serves everything in the page HTML, no JS needed |
 | Web framework | FastAPI | Fast, automatic API docs, easy async |
-| Workflow | LangGraph | Handles the retry loops (try again if not enough comparables, try again if AI makes up numbers) |
+| Workflow | LangGraph | Handles three independent retry loops: thin market (relax filters), band-consistency (verdict label contradicts price position), and faithfulness (AI invented a number) |
 | Validation | Pydantic | Forces the AI output to match a strict schema; rejects nonsense automatically |
 
 ---
@@ -117,6 +127,10 @@ Fix: increased delay to 3s with random jitter, increased timeout to 60s, added e
 **Problem: scraping was slow (hours for 400 ads)**
 Why: every listing was processed one at a time -- fetch, then extract (3s AI call), then next.
 Fix: scraping stays serial (to respect rate limits), but AI extraction + embedding now runs in parallel (4-6 workers at once). Much faster.
+
+**Problem: the verdict label contradicted the price**
+Why: an HP ProBook priced 12% below the fair-price floor was labelled "overpriced". The AI correctly noticed the listing was new while comparables were used, but incorrectly concluded "new listings should cost more, so this price is wrong" -- inverting the actual conclusion ("new and still cheaper than used comparables = even better deal").
+Fix: the prompt rule was clarified, and a new check was added: after every verdict the system compares the label to the price position. If the label is mathematically impossible (overpriced below the floor, great deal above the ceiling), the AI is shown the contradiction and asked to fix it. If retries fail, the label is overridden deterministically.
 
 ---
 
