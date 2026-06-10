@@ -120,6 +120,29 @@ def verdict_node(state: AppraisalState, *, llm: LLMProvider) -> AppraisalState:
         recommended_price = max(stats.min, min(stats.max, raw_price))
         verdict_reason = str(raw.get("verdict_reason", ""))
 
+        # Band-consistency guard: the LLM cannot label something overpriced when
+        # the price is below the fair floor, or a great_deal when above the ceiling.
+        # Within the band the LLM retains discretion for spec-aware calls.
+        price = spec.price_lkr
+        if price < stats.low_band and verdict == Verdict.OVERPRICED:
+            log.warning(
+                "node.verdict.band_override",
+                llm_verdict="overpriced",
+                corrected="great_deal",
+                price=price,
+                low_band=stats.low_band,
+            )
+            verdict = Verdict.GREAT_DEAL
+        elif price > stats.high_band and verdict == Verdict.GREAT_DEAL:
+            log.warning(
+                "node.verdict.band_override",
+                llm_verdict="great_deal",
+                corrected="overpriced",
+                price=price,
+                high_band=stats.high_band,
+            )
+            verdict = Verdict.OVERPRICED
+
         log.info("node.verdict.done", verdict=verdict, recommended_price=recommended_price)
         return {
             **state,
