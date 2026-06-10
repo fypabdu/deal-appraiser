@@ -110,6 +110,64 @@ If any number in the text is not in the allowed set (within a tolerance of 1.0 L
 
 ---
 
+## Band-consistency guardrail
+
+The faithfulness guardrail protects against hallucinated *numbers*. A separate guard protects against a different failure mode: the LLM producing a *verdict label* that logically contradicts the price position.
+
+### What happened
+
+In a live appraisal of an HP ProBook 640 G5 (price: LKR 77,500), the market statistics showed:
+
+```
+Fair band:  LKR 87,188 - LKR 110,812
+Median:     LKR 99,000
+```
+
+Price 77,500 is 12% below the floor of the fair band. The rendered template correctly said "This is below the fair-value band -- a strong deal." Yet the LLM returned `verdict = "overpriced"`.
+
+The LLM was confused by rule 4 in the verdict prompt ("if comparables are mostly used and the target is new, a higher price is expected"). It correctly observed that a new listing should command a premium -- but then inverted the conclusion: instead of reasoning "it's new and still cheaper than used comparables, making it an even better deal", it concluded "the price is too low for a new listing, therefore overpriced." This is an internally consistent-sounding chain of reasoning that reaches the wrong answer.
+
+### Why the faithfulness guardrail did not catch it
+
+The faithfulness check validates numbers, not label semantics. The rendered text did not contain any hallucinated figure -- every price in the output was in the allowed set. The guardrail passed. The contradiction between the "below the fair-value band" sentence and the "OVERPRICED" header was invisible to it.
+
+### The fix: a LangGraph retry path
+
+The verdict node now detects band inconsistency after every LLM call:
+
+- If `price < low_band` and `verdict == overpriced`: write a `band_violation` hint to state
+- If `price > high_band` and `verdict == great_deal`: write a `band_violation` hint to state
+
+The new conditional edge after the verdict node (`next_after_verdict_node`) routes the graph back to `verdict` when a violation is set and attempts remain. On the retry, a `CORRECTION` block is prepended to the prompt:
+
+```
+CORRECTION -- YOUR PREVIOUS VERDICT WAS WRONG:
+Price 77,500 LKR is below the fair-band floor 87,188 LKR.
+A price below the floor is a great_deal by definition -- it cannot be overpriced.
+You must fix your verdict to be consistent with the price band evidence above.
+```
+
+If all retries are exhausted and the violation persists, the render node applies a deterministic override as a last resort and logs a warning.
+
+The verdict prompt was also strengthened with an explicit clarification of rule 4:
+
+```
+A new listing priced BELOW the floor is still a great_deal --
+condition makes it even better value, not worse.
+```
+
+### Defence layers in order
+
+| Layer | Mechanism | Where |
+|---|---|---|
+| 1. Prompt hardening | Rule 4 now explicitly covers the inversion trap | `verdict.py` prompt |
+| 2. Retry with correction | Band violation detected, graph loops back with hint | `edges.py` `next_after_verdict_node` |
+| 3. Deterministic fallback | Retries exhausted, render node forces correct label | `builder.py` render closure |
+
+The within-band range is intentionally left to LLM discretion. When a price sits inside the fair band, the LLM may still call something overpriced (e.g. because the condition is worse than comparables) or a great deal (e.g. because it includes accessories). These spec-aware judgments are the reason the LLM is in the loop at all -- the guard only fires when the label is mathematically impossible given the price position.
+
+---
+
 ## Prompt design principles
 
 1. **Structured output over prose** -- schemas force the model to commit to typed values

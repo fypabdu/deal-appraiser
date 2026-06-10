@@ -78,15 +78,46 @@ The appraisal workflow is a **state machine** compiled by LangGraph.
 |---|---|
 | `parse_target` | Extracts a `LaptopSpec` from the raw input text |
 | `retrieve` | Finds comparable listings and computes market statistics |
-| `verdict` | Calls the LLM to produce a verdict + reasoning |
-| `render` | Builds the final human-readable text |
+| `verdict` | Calls the LLM to produce a verdict + reasoning; detects band inconsistency |
+| `render` | Builds the final human-readable text; applies last-resort band override if retries exhausted |
 
-**Edges (conditional):**
+**Conditional edges:**
 
-- After `retrieve`: if fewer than `min_comparables` found, retry with `relaxed=True`. After `max_retrieval_attempts`, route to `end` with `insufficient_data`.
-- After `render`: run the faithfulness guardrail. If a number in the text is not grounded in the computed data, retry the `verdict` node. After `max_verdict_attempts`, accept as-is.
+| Source | Condition | Target |
+|---|---|---|
+| `retrieve` | `len(comparables) >= min_comparables` | `verdict` |
+| `retrieve` | too few comparables, attempts remaining | `retrieve` (relaxed mode) |
+| `retrieve` | too few comparables, attempts exhausted | `end` (insufficient data) |
+| `verdict` | LLM verdict contradicts price band, attempts remaining | `verdict` (with correction prompt) |
+| `verdict` | band consistent, or attempts exhausted | `render` |
+| `render` | faithfulness check passes | `end` |
+| `render` | hallucinated number detected, attempts remaining | `verdict` |
+| `render` | faithfulness fails, attempts exhausted | `end` (warning logged) |
 
-**Why LangGraph?** A simple chain `extract -> retrieve -> verdict` cannot express retry loops with state. LangGraph's `StateGraph` lets each node read and write a typed `AppraisalState` dict, and conditional edges handle all branching and retry logic cleanly.
+**Retry budget:** `max_verdict_attempts = 3` covers one band-consistency retry and one faithfulness retry occurring in the same appraisal without either stealing the other's budget.
+
+**AppraisalState** carries all data between nodes as a typed `TypedDict`:
+
+```python
+class AppraisalState(TypedDict):
+    raw_title: str          # immutable input
+    raw_description: str
+    raw_price_lkr: float
+    raw_source_url: str
+    target_spec: LaptopSpec | None
+    comparables: list[Comparable]
+    stats: MarketStats | None
+    verdict: Verdict | None
+    recommended_price: float | None
+    verdict_reason: str
+    rendered_text: str
+    retrieval_attempts: int
+    verdict_attempts: int
+    band_violation: str     # non-empty = correction hint for next verdict call
+    errors: list[str]
+```
+
+**Why LangGraph?** A simple chain `extract -> retrieve -> verdict` cannot express retry loops with state. The three independent retry axes (thin market, band inconsistency, faithfulness failure) would require deeply nested conditionals in a linear pipeline. LangGraph makes every branch an inspectable, testable edge.
 
 ---
 

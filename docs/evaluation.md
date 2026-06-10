@@ -179,6 +179,26 @@ When relaxed mode is active, comparables come from diverse GPU tiers, making the
 **Root cause:** The LLM is intentionally spec-aware. The band rule is a simple price heuristic. Disagreement does not mean the LLM is wrong -- in most cases the LLM reasoning is more nuanced and defensible than the band rule, particularly for wide-band relaxed results and unusual listings  
 **Note:** 7 of 9 concordance failures involve relaxed retrieval. Improving retrieval quality (Issue 3) would likely improve concordance organically  
 
+### Issue 5 (Fixed post-evaluation): LLM verdict contradicts price band
+**Severity:** High  
+**Discovery:** Live appraisal of HP ProBook 640 G5 (LKR 77,500) returned verdict `overpriced` while the rendered template simultaneously said "This is below the fair-value band -- a strong deal." The faithfulness guardrail did not catch it because it checks numbers, not label semantics.
+
+**Root cause:** The verdict prompt's rule 4 ("if comparables are mostly used and target is new, a higher price is expected") was misapplied. The LLM reasoned that a new listing *should* be priced higher and therefore labelled the actual price as wrong -- inverting the conclusion. The correct reading is: "new listing priced below the used-laptop floor is an even better deal." The LLM had no mechanism to catch this.
+
+**Why the existing guardrail missed it:** The faithfulness check validates price figures in the rendered text against the allowed set. All figures were grounded. The contradiction was between the `verdict` field value and the `price_note` sentence in the template -- two different parts of the output that the check does not cross-reference.
+
+**Fix:** A new guard and a new graph path:
+
+1. **Prompt hardening:** Rule 4 was updated to explicitly state "a new listing priced below the floor is still a great_deal -- condition makes it even better value, not worse."
+
+2. **Band-violation detection in the verdict node:** After each LLM call, the node checks whether `price < low_band and verdict == overpriced` (or `price > high_band and verdict == great_deal`). If so, it writes a correction hint to `state["band_violation"]`.
+
+3. **New conditional edge `verdict -> verdict`:** The edge function `next_after_verdict_node` checks `band_violation`. If set and attempts remain, it routes back to the verdict node -- same retry pattern as the faithfulness guard. The retry prompt includes an explicit `CORRECTION` block with the specific price and band values.
+
+4. **Render fallback:** If retries are exhausted and the violation persists, the render node applies a deterministic label override as a last resort.
+
+**Status:** Fixed. See `docs/ai-engineering.md` for the full analysis and `src/clasicheck/graph/nodes/verdict.py` + `src/clasicheck/graph/edges.py` for the implementation.  
+
 ---
 
 ## What Works Well
@@ -196,3 +216,4 @@ When relaxed mode is active, comparables come from diverse GPU tiers, making the
 - **DB size per tier:** Even with 2,185 listings, many hardware tiers have fewer than `top_k=10` entries. 5,000+ listings would significantly improve strict retrieval coverage
 - **Verdict prompt guidance:** The "add ~10,000-20,000 LKR for Windows" instruction causes the LLM to write specific price estimates that fail the faithfulness check. Replace with qualitative guidance
 - **Graduated fallback:** Instead of "strict or fully relaxed", try a graduated approach: first drop condition filter, then drop tier filter, using as many filters as possible before going fully open
+- **Band-consistency guard (fixed):** The LLM could produce a verdict label that logically contradicted the price position. Addressed with a new LangGraph retry path and prompt hardening -- see Issue 5 and `docs/ai-engineering.md`
