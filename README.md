@@ -1,97 +1,244 @@
-# ClasiCheck
+# Deal Appraiser
 
-Automated market appraiser for local classified laptop ads. ClasiCheck turns messy, typo-ridden listings into structured data, builds a local market baseline, and tells you whether a given ad is a good deal, a fair price, or overpriced. Every figure in an appraisal is grounded in real comparable listings, never invented by the model.
+An automated market-appraisal system for second-hand laptop listings on [ikman.lk](https://ikman.lk). Paste a listing title, description, and price; get back a grounded verdict -- great deal, fair price, or overpriced -- with a recommended price, comparable listings, and a plain-language explanation. Every number in the output is sourced from real market data. The model is not allowed to invent figures.
 
-Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Built as an end-to-end AI engineering project covering scraping, structured extraction, vector retrieval, LLM reasoning, deterministic guardrails, and a live quality evaluation over 20 fresh listings.
+
+---
 
 ## The problem
 
-Buyers on local classified sites face unstructured, inconsistent listings. Specifications are buried in free text, hardware generations are mixed up, titles carry typos, and prices are arbitrary. Standard database queries cannot parse this, so judging fair value is manual, tedious, and error prone.
+Buyers on Sri Lankan classified sites face listings with inconsistent specs, buried hardware details, typos in model names, and arbitrary prices. There is no structured data layer. Deciding whether a price is fair requires manually comparing a dozen ads -- slow and error-prone.
 
-## The solution
+## What it does
 
-ClasiCheck is a Python backend with three thin entry points (a local web dashboard, a REST API, and a CLI) over one shared core:
+1. **Scrapes** laptop ads from ikman.lk and builds a searchable market database (2,000+ listings indexed)
+2. **Extracts** structured specs from free text using an LLM with function calling: brand, model, CPU tier, GPU tier, RAM, storage, condition, price
+3. **Normalizes** hardware strings through a taxonomy layer so "RTX 3060", "GeForce RTX 3060", and "rtx3060" all map to the same tier token
+4. **Embeds** each spec locally with `nomic-embed-text` and stores vectors + metadata in ChromaDB
+5. **Appraises** any listing in ~7s: retrieve comparables (metadata filter then cosine re-rank), compute IQR-based price band, generate a verdict, render a grounded explanation, validate every number deterministically
 
-- Intelligent structuring: converts raw ad text into typed records (brand, model, CPU, GPU, RAM, storage, condition, price) using schema-bound extraction.
-- Hybrid retrieval: filters comparable listings on the attributes that actually drive price, then ranks by description embedding similarity for soft signals such as condition and accessories.
-- Grounded appraisal: a small LangGraph state machine computes robust market statistics and produces a verdict whose numbers come only from computed values.
-- Guardrails and evaluation: a deterministic faithfulness check rejects any unsupported figure, with a secondary DeepEval layer and a golden regression set.
+---
 
-## How it works
+## Sample output
 
-Ingestion runs in the background: scrape ikman.lk (or load a fixture file), extract structured specs with an LLM, normalize through a hardware taxonomy, embed locally, and store in ChromaDB. Appraisal runs interactively through a LangGraph graph: parse the target ad, retrieve comparables, compute statistics (median, IQR), generate a structured verdict, render a grounded explanation, and validate it. The dashboard places the target against the local market with Plotly charts.
+```
+Verdict: FAIR PRICE
+
+Listing:  ASUS VivoBook 15
+Specs:    Intel Core i5-13500H, Intel Iris Xe, 16 GB RAM, 512 GB SSD
+Condition: new
+Price:    LKR 187,999
+
+Market data (10 comparable listings, listed 2025-11-01 to 2026-03-14):
+  Median:      LKR 187,999
+  Fair band:   LKR 163,836 - LKR 219,500
+  Full range:  LKR 149,000 - LKR 235,000
+
+Listed price is 0.0% above the median. This falls within the fair-value band.
+Analysis: The price is well within the fair-value band for a new 13th-gen i5
+          with 512GB SSD. Comparable listings confirm market-rate asking price.
+
+Recommended: LKR 187,999
+```
+
+---
+
+## Quick start
+
+**Requirements:** Python 3.11+, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.ai/) running locally.
+
+```bash
+git clone <repo-url> && cd deal-appraiser
+make setup                        # creates .venv, installs deps, copies .env.example
+
+ollama pull nomic-embed-text
+ollama pull llama3.1              # or set LLM_PROVIDER=openai in .env
+
+# Seed the market baseline (fixture file for quick start)
+make run-cli ARGS="ingest tests/fixtures/sample_listings.json"
+
+# Start the API + dashboard
+make run-api                      # open http://localhost:8000
+```
+
+To build a real market baseline from live data:
+
+```bash
+make run-cli ARGS="ingest \
+  --url 'https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&enum.item_type=laptop' \
+  --cache-dir scrape_cache"
+```
+
+---
+
+## System overview
+
+![System overview](docs/diagrams/system-overview.png)
+
+The scraping and ingestion pipeline runs offline; appraisals are served on-demand through the API, dashboard, or CLI.
+
+---
+
+## Appraisal graph
+
+![Appraisal graph](docs/diagrams/appraisal-graph.png)
+
+The LangGraph state machine has explicit retry paths for two failure modes: thin markets (relax metadata filters and retry) and faithfulness failures (regenerate the verdict). Both loops are bounded and log their trigger conditions.
+
+---
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [Architecture](docs/architecture.md) | Hexagonal layer diagram, domain model, ports pattern, LangGraph state design, ChromaDB schema |
+| [AI Engineering](docs/ai-engineering.md) | Structured extraction with function calling, hybrid retrieval strategy, IQR band computation, faithfulness guardrail design |
+| [Architecture Decisions](docs/decisions.md) | Eight ADRs: why LangGraph, why local embeddings, why metadata pre-filter, why deterministic rendering, and more |
+| [Quality Evaluation](docs/evaluation.md) | Live evaluation over 20 fresh listings: faithfulness, verdict-band concordance, retrieval quality, bugs found and fixed |
+| [Retrospective](docs/retrospective.md) | What went well, what didn't, what would change -- honest post-mortem |
+
+---
+
+### Architecture
+
+[docs/architecture.md](docs/architecture.md)
+
+The codebase follows Hexagonal Architecture. The dependency rule is enforced: inner layers (domain, application) never import outer ones (adapters, interfaces). All external vendors are behind `Protocol` interfaces. The full unit suite runs in under 10 seconds with zero network calls, zero database writes, and zero LLM calls; every dependency is replaced by a deterministic in-memory fake.
+
+```
+Interfaces  (FastAPI, Jinja2 dashboard, Typer CLI)
+    |
+Adapters    (OpenAI, Ollama, ChromaDB, ikman.lk scraper)
+    |
+Application (ExtractionService, RetrievalService, IngestionService, StatsService)
+    |
+Domain      (models, taxonomy, statistics, rendering)
+             ^ Ports (Protocols) bridge Application <-> Adapters
+```
+
+![Layer diagram](docs/diagrams/layers.png)
+
+---
+
+### AI engineering
+
+[docs/ai-engineering.md](docs/ai-engineering.md)
+
+**Structured extraction.** Function calling is used instead of parsing prose output. The LLM must respond by calling a tool whose signature is the Pydantic schema. On parse failure the error is appended to the prompt and the LLM is asked to correct it.
+
+**Hybrid retrieval.** ChromaDB first filters by metadata (`gpu_tier`, `condition`) to select hardware-comparable listings, then ranks by cosine similarity for soft signals like accessory bundles and listing age. When the strict filter yields fewer than `min_comparables`, the system relaxes metadata constraints and logs the fallback -- this affected 60% of appraisals in live evaluation, primarily because 50% of indexed listings have an unknown GPU tier.
+
+**Faithfulness guardrail.** The rendered verdict text is built from a deterministic template using only computed values. A post-generation check extracts every number and asserts it appears in the allowed set: `{price, median, IQR, low_band, high_band, min, max, recommended_price, all comparable prices}`. Any figure outside this set triggers verdict regeneration (up to two retries). This guardrail caught a real template bug during evaluation.
+
+---
+
+### Architecture decisions
+
+[docs/decisions.md](docs/decisions.md)
+
+Eight documented ADRs with explicit rationale and tradeoffs:
+
+- **LangGraph over a function chain** -- retry loops as explicit graph edges, not nested conditionals
+- **Local embeddings (Ollama) over cloud** -- embedding model must stay stable; changing it invalidates the entire ChromaDB collection
+- **Metadata pre-filter before vector similarity** -- tier + condition filters eliminate hardware-incomparable listings before cosine ranking
+- **Deterministic rendering** -- the verdict template is pure Python, not LLM-generated, making it testable and guardrail-verifiable
+- **IQR-based bands over fixed percentages** -- resistant to outliers in a thin, noisy classified market
+
+---
+
+### Quality evaluation
+
+[docs/evaluation.md](docs/evaluation.md)
+
+`scripts/evaluate.py` fetches fresh listings live from the ikman.lk SERP, runs the full pipeline end-to-end, and measures quality metrics. The evaluation discovered a real production bug.
+
+| Metric | Result |
+|---|---|
+| Total appraised | 20 / 20 (0 errors, 0 insufficient data) |
+| Faithfulness failures | 2 / 20 (10%) |
+| Self-exclusion failures | 0 / 20 (0%) |
+| Avg comparable similarity | 0.955 |
+| Condition match rate | 89% |
+| Verdict-band concordance | 11 / 20 (55%) |
+| Relaxed retrieval used | 12 / 20 (60%) |
+| Mean price deviation from median | 17.8% |
+
+**Bug found:** `rendering.py` emitted a hardcoded `"approx. LKR 15,000 retail value"` string for Windows-included listings. The faithfulness guardrail correctly flagged it but exhausted its retry budget -- 13 of 15 original failures were a template bug, not LLM hallucination. Fixed before committing results.
+
+The 55% verdict-band concordance is analysed case-by-case in the evaluation doc. Most disagreements are the LLM making a correct spec-aware judgment that a simple price-band rule cannot capture (e.g., calling a listing overpriced because its condition is worse than the comparable pool, even though the raw price sits inside the band).
+
+---
+
+### Retrospective
+
+[docs/retrospective.md](docs/retrospective.md)
+
+What went well: architecture paid off immediately (whole test suite runs offline), LangGraph retry logic, function calling for extraction, the taxonomy layer, the faithfulness guardrail catching real bugs.
+
+What didn't: an "everything is overpriced" bug caused by integrated-GPU listings mapping to `unknown` tier, self-inclusion of the target listing in its own comparables (subtle, caught late), and ikman.lk rate-limiting during bulk scrapes requiring jitter + exponential backoff.
+
+---
 
 ## Tech stack
 
-| Area | Choice |
-|---|---|
-| Language | Python 3.11+ |
-| Orchestration | LangGraph |
-| Vector store | ChromaDB (local, persistent) |
-| Embeddings | Ollama (nomic-embed-text) by default, cloud optional |
-| Reasoning | Pluggable: Ollama, OpenAI, or Gemini, selected by config |
-| Interfaces | FastAPI, Jinja2, Plotly.js, Typer |
-| Configuration | pydantic-settings |
-| Logging | structlog (structured key-value) |
-| Testing | pytest, DeepEval, respx |
-| Quality | ruff, mypy, pre-commit, GitHub Actions |
-| Packaging | uv |
+| Area | Choice | Why |
+|---|---|---|
+| Language | Python 3.11 | type-safe with modern union syntax |
+| LLM orchestration | LangGraph | explicit state + retry loops as graph edges |
+| Structured extraction | OpenAI function calling | guaranteed-valid JSON output |
+| Embeddings | Ollama `nomic-embed-text` | local, stable, zero per-call cost |
+| Vector store | ChromaDB (persistent) | local, no infra, metadata pre-filter support |
+| API | FastAPI | async, automatic OpenAPI schema |
+| Frontend | Jinja2 + Plotly.js | no build step, interactive market charts |
+| CLI | Typer | type-annotated, zero boilerplate |
+| Config | pydantic-settings | fails fast at startup on missing secrets |
+| Logging | structlog | structured key-value, queryable in production |
+| Testing | pytest + respx | 228 tests, 89% coverage, no network in unit suite |
+| Quality | ruff, mypy, pre-commit | enforced on every commit |
+| Packaging | uv | fast, reproducible |
+
+---
 
 ## Repository layout
 
 ```
 src/clasicheck/
-  domain/          models, taxonomy, statistics, rendering
-  application/     extraction, ingestion, retrieval services
-  ports/           llm, embeddings, repository, scraper interfaces
+  domain/          models, taxonomy, statistics, rendering  (pure Python, no framework deps)
+  application/     extraction, ingestion, retrieval, stats  (use cases)
+  ports/           LLMProvider, EmbeddingProvider, ListingRepository  (Protocol interfaces)
   adapters/
     llm/           ollama, openai, gemini
     embeddings/    ollama, cloud
     storage/       chromadb repository
-    scraping/      ikman.lk scraper, fixture loader
-  graph/           state, nodes, edges, builder
+    scraping/      ikman.lk SERP + ad-detail scraper, fixture loader
+  graph/           AppraisalState, nodes, conditional edges, builder
   guardrails/      deterministic faithfulness check
   interfaces/
-    api/           fastapi app, routes, schemas
-    web/           jinja2 templates, static assets
-    cli/           typer app
+    api/           FastAPI app, routes, schemas
+    web/           Jinja2 templates, Plotly.js dashboard + market index panel
+    cli/           Typer app (ingest, appraise)
   config.py        pydantic-settings
   logging.py       structlog setup
 tests/
-  unit/  integration/  llm/  golden/  fixtures/
+  unit/            fast, in-memory, no network (228 tests, <15s)
+  integration/     requires ChromaDB + Ollama
+  llm/             calls the configured LLM provider
+  golden/          verdict regression set
+  fakes.py         shared in-memory fakes satisfying all Ports
+scripts/
+  evaluate.py      live evaluation harness (fetches SERP, runs pipeline, reports metrics)
 docs/
-  ARCHITECTURE.md  IMPLEMENTATION_PLAN.md
+  architecture.md  ai-engineering.md  decisions.md  evaluation.md  retrospective.md
+  eval_results.json               raw per-listing evaluation data
+  diagrams/        system-overview.png  layers.png  appraisal-graph.png  ingestion-sequence.png
 ```
 
-## Getting started (WSL2 Ubuntu)
-
-Prerequisites: WSL2 with Ubuntu, Python 3.11+, [uv](https://docs.astral.sh/uv/), and [Ollama](https://ollama.ai/) running locally.
-
-```bash
-# 1. Clone and install
-git clone <repo-url> && cd deal-appraiser
-make setup         # creates .venv, installs deps, copies .env.example -> .env
-
-# 2. Pull local models
-ollama pull nomic-embed-text
-ollama pull llama3.1         # or any supported chat model
-
-# 3. Edit .env if needed (defaults work for a standard local Ollama setup)
-# nano .env
-
-# 4. Seed the market baseline
-make run-cli ARGS="ingest tests/fixtures/sample_listings.json"
-
-# 5. Start the API and dashboard
-make run-api
-# open http://localhost:8000
-```
+---
 
 ## Configuration
 
-All settings load from the environment via pydantic-settings. The `.env` file is never committed. `.env.example` documents every variable with a safe placeholder. Required secrets for the selected provider fail fast at startup with a clear message.
-
-Key variables:
+All settings load from environment variables via pydantic-settings. `.env` is never committed; `.env.example` documents every variable.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -105,82 +252,44 @@ Key variables:
 | `RETRIEVAL_TOP_K` | `20` | Comparables to retrieve per appraisal |
 | `RETRIEVAL_MIN_COMPARABLES` | `3` | Minimum required for a verdict |
 
-## Usage
+---
 
-### Dashboard
-
-Open `http://localhost:8000` after `make run-api`. Paste a listing title, description, price, and URL, then read the verdict and explore the market comparison charts.
-
-### CLI
-
-```bash
-# Ingest from a fixture file
-make run-cli ARGS="ingest tests/fixtures/sample_listings.json"
-
-# Ingest live from ikman.lk (uses cursor for incremental updates)
-make run-cli ARGS="ingest --url 'https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&buy_now=0&urgent=0&page=1&enum.item_type=laptop' --cache-dir scrape_cache"
-
-# Appraise a listing
-make run-cli ARGS="appraise --title 'Dell XPS 15' --description 'i7 16GB used' --price 148000 --url https://ikman.lk/1"
-```
-
-### API
+## API reference (selected endpoints)
 
 ```bash
 # Health check
-curl -s http://localhost:8000/health
-# {"status":"ok","version":"0.1.0"}
+curl http://localhost:8000/health
 
 # Appraise a listing
 curl -s -X POST http://localhost:8000/appraise \
   -H "Content-Type: application/json" \
-  -d '{"title":"Dell XPS 15","description":"i7, 16GB, 512GB SSD, used",
-       "price_lkr":148000,"source_url":"https://ikman.lk/1"}'
+  -d '{"title":"Dell XPS 15","description":"i7, 16GB, 512GB SSD, used","price_lkr":148000,"source_url":"https://ikman.lk/1"}'
 
-# Ingest from a fixture file (synchronous)
-curl -s -X POST http://localhost:8000/ingest \
-  -H "Content-Type: application/json" \
-  -d '{"fixture_path":"tests/fixtures/sample_listings.json"}'
-
-# Start a live scrape job (returns immediately with a job ID)
+# Start a background scrape job (returns immediately)
 curl -s -X POST http://localhost:8000/ingest/start \
   -H "Content-Type: application/json" \
-  -d '{"category_url":"https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&buy_now=0&urgent=0&page=1&enum.item_type=laptop"}'
-# {"job_id":"<uuid>","status":"running","ingested":0,"skipped":0}
+  -d '{"category_url":"https://ikman.lk/en/ads/sri-lanka/computers-tablets?sort=date&order=desc&enum.item_type=laptop"}'
 
 # Poll job status
-curl -s http://localhost:8000/ingest/status/<job_id>
-# {"job_id":"...","status":"done","ingested":87,"skipped":3}
+curl http://localhost:8000/ingest/status/<job_id>
+
+# Market index stats (cached, pass ?refresh=true to recompute)
+curl http://localhost:8000/api/stats
 ```
 
-## Live scraping
+---
 
-The ikman.lk scraper paginates the laptops category, extracts data from the embedded `window.initialData` JSON on each page (no separate API required), and saves raw SERP and ad-detail JSON to a local cache before any processing. A cursor stored in `cursor.json` ensures subsequent runs only fetch ads newer than the last run. The initial scrape is capped to ads from the current year by default.
-
-## Testing
+## Running tests
 
 ```bash
-make test          # fast unit suite (no network, no Ollama)
-uv run pytest -m integration   # requires running ChromaDB and Ollama
-uv run pytest -m llm           # calls the configured LLM
+make test                              # unit suite -- fast, no network, no Ollama
+uv run pytest -m integration           # requires running ChromaDB + Ollama
+uv run pytest -m llm                   # calls the configured LLM provider
+uv run python scripts/evaluate.py      # live SERP evaluation (fetches 20 real ads)
 ```
 
-The deterministic faithfulness guardrail is the primary correctness gate; DeepEval adds a secondary faithfulness check, and a golden set in `tests/golden/` guards against verdict regressions.
-
-## Design decisions
-
-**Why LangGraph for appraisal?** The graph captures retry logic (relax constraints on thin markets, self-correct on guardrail failure) as explicit edges rather than nested conditionals, making the control flow auditable.
-
-**Why reject invented figures?** Hallucinated price claims would directly harm buyers. The deterministic guardrail parses every number from the rendered explanation and asserts it appears in the computed stats or the retrieved comparable set.
-
-**Why local-first?** ChromaDB and Ollama run on a laptop with no cloud dependency, which matters for a Sri Lankan market tool where API costs are non-trivial.
-
-**Why cursor-based scraping?** Classified listings are append-heavy. Storing the newest seen ad ID means incremental runs are O(new ads) rather than O(total history), keeping routine refreshes fast.
-
-## Engineering practices
-
-Test-driven development, SOLID boundaries with vendors at the edges, structured logging with rich context, configuration and secrets via environment variables only, and Conventional Commits. Lint, type checks, and the unit suite run in CI on every push.
+---
 
 ## License
 
-MIT. See LICENSE.
+MIT. See [LICENSE](LICENSE).
