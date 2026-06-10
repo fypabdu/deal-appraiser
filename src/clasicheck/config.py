@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     # Cloud keys (optional, required only when the matching provider is selected)
     openai_api_key: SecretStr | None = None
-    openai_llm_model: str = "gpt-4o-mini"
+    openai_llm_model: str = "gpt-4o"
 
     gemini_api_key: SecretStr | None = None
     gemini_llm_model: str = "gemini-1.5-flash"

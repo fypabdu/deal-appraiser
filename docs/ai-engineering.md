@@ -202,8 +202,8 @@ Three LLM adapters are implemented (OpenAI, Ollama, Gemini). Switching providers
 
 | Operation | Model | Approximate cost |
 |---|---|---|
-| Extraction (per listing) | gpt-4o-mini | ~$0.0003 |
-| Verdict (per appraisal) | gpt-4o-mini | ~$0.001 |
+| Extraction (per listing) | gpt-4o | ~$0.003 |
+| Verdict (per appraisal) | gpt-4o | ~$0.01 |
 | Embedding (per listing) | nomic-embed-text (local) | $0 |
 
 Running a full scrape of ~400 ads costs roughly $0.12 in LLM calls. Appraisals cost less than $0.002 each.

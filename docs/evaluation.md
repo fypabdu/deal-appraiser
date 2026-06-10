@@ -3,7 +3,7 @@
 **Date:** 2026-06-10  
 **Dataset:** 20 fresh laptop listings from ikman.lk SERP (page 1, sort by date desc)  
 **DB size:** 2,185 indexed listings  
-**Model:** gpt-4o-mini (extraction + verdict), nomic-embed-text (embeddings)
+**Model:** gpt-4o (extraction + verdict), nomic-embed-text (embeddings)
 
 ---
 
