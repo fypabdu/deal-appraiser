@@ -1,8 +1,14 @@
+
+
 # Deal Appraiser
 
 An automated market-appraisal system for second-hand laptop listings on [ikman.lk](https://ikman.lk). Paste a listing title, description, and price; get back a grounded verdict -- great deal, fair price, or overpriced -- with a recommended price, comparable listings, and a plain-language explanation. Every number in the output is sourced from real market data. The model is not allowed to invent figures.
 
 Built as an end-to-end AI engineering project covering scraping, structured extraction, vector retrieval, LLM reasoning, deterministic guardrails, and a live quality evaluation over 20 fresh listings.
+
+
+https://github.com/user-attachments/assets/30e3b12a-85cf-4f64-9a1c-6126b7031b9c
+
 
 ---
 
